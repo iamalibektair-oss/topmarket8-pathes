@@ -1,0 +1,8 @@
+{
+  "name": "HOUMAI— Гидрогелевые патчи для глаз | Kaspi.kz",
+  "description": "Премиальные гидрогелевые патчи для кожи вокруг глаз с золотом и коллагеном (60 шт.). Быстрый заказ через Kaspi.kz с рассрочкой 0-0-12 и доставкой по Казахстану.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
