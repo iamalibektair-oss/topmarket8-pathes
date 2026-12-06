@@ -54,6 +54,7 @@ export interface TranslationSchema {
     priceLabel: string;
     orderMeta: string;
     ctaText: string;
+    sellerHint: string;
     deliveryNote: string;
   };
   problems: {
@@ -126,6 +127,7 @@ export interface TranslationSchema {
     priceMeta: string;
     packageNote: string;
     ctaText: string;
+    sellerHint: string;
     guaranteeNote: string;
   };
   stickyBar: {
@@ -160,6 +162,8 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       priceLabel: 'Цена на Kaspi.kz · Рассрочка 0-0-12',
       orderMeta: '60 шт. (30 пар) · TopMarket8',
       ctaText: 'Купить на Kaspi.kz',
+      sellerHint:
+        'При переходе на Kaspi.kz выбирайте в списке продавцов именно TopMarket8 — официальный магазин с оригинальным товаром и быстрой отправкой.',
       deliveryNote:
         'Быстрая доставка Kaspi Доставкой по Казахстану · Оплата Kaspi Gold, Kaspi Red или в рассрочку',
     },
@@ -393,6 +397,12 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
           answer:
             'Заказ оформляется через наш официальный магазин TopMarket8 на Kaspi.kz. Доступна бесплатная Kaspi Доставка по Казахстану (от 1 дня в крупных городах), оплата Kaspi Gold, Kaspi Red и рассрочка 0-0-12.',
         },
+        {
+          id: 'seller',
+          question: 'Какого продавца выбирать на Kaspi.kz?',
+          answer:
+            'При переходе на карточку товара на Kaspi.kz выберите в списке продавцов именно TopMarket8 — это наш официальный магазин с оригинальными патчами HOUMAI, заводской пломбой и быстрой отправкой.',
+        },
       ],
     },
     finalCta: {
@@ -402,6 +412,8 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       priceMeta: 'Цена на Kaspi.kz · Рассрочка 0-0-12',
       packageNote: '60 патчей (30 пар) · Лопаточка и защитная мембрана внутри',
       ctaText: 'Купить на Kaspi.kz',
+      sellerHint:
+        'При переходе на Kaspi.kz выбирайте в списке продавцов именно TopMarket8 — официальный магазин с оригинальным товаром и быстрой отправкой.',
       guaranteeNote: 'Безопасная покупка и быстрая доставка по всему Казахстану',
     },
     stickyBar: {
@@ -434,6 +446,8 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       priceLabel: 'Kaspi.kz бағасы · 0-0-12 бөліп төлеу',
       orderMeta: '60 дана (30 жұп) · TopMarket8',
       ctaText: 'Kaspi.kz-те сатып алу',
+      sellerHint:
+        'Kaspi.kz-ке өткен кезде сатушылар тізімінен дәл TopMarket8 дүкенін таңдаңыз — түпнұсқа тауары мен жылдам жөнелтілімі бар ресми дүкен.',
       deliveryNote:
         'Kaspi Жеткізумен Қазақстан бойынша жылдам жеткізу · Kaspi Gold, Kaspi Red немесе бөліп төлеу',
     },
@@ -667,6 +681,12 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
           answer:
             'Тапсырыс Kaspi.kz-тегі TopMarket8 ресми дүкені арқылы рәсімделеді. Бүкіл Қазақстан бойынша тегін Kaspi Жеткізу (ірі қалаларда 1 күннен бастап), Kaspi Gold, Kaspi Red және 0-0-12 бөліп төлеу қолжетімді.',
         },
+        {
+          id: 'seller',
+          question: 'Kaspi.kz-те қай сатушыны таңдау керек?',
+          answer:
+            'Kaspi.kz-тегі тауар бетіне өткен кезде сатушылар тізімінен дәл TopMarket8 дүкенін таңдаңыз — бұл зауыттық пломбасы бар түпнұсқа HOUMAI патчилері мен жылдам жөнелтілімі бар ресми дүкен.',
+        },
       ],
     },
     finalCta: {
@@ -676,6 +696,8 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       priceMeta: 'Kaspi.kz бағасы · 0-0-12 бөліп төлеу',
       packageNote: '60 патчи (30 жұп) · Ішінде қалақша мен қорғаныш мембранасы бар',
       ctaText: 'Kaspi.kz-те сатып алу',
+      sellerHint:
+        'Kaspi.kz-ке өткен кезде сатушылар тізімінен дәл TopMarket8 дүкенін таңдаңыз — түпнұсқа тауары мен жылдам жөнелтілімі бар ресми дүкен.',
       guaranteeNote: 'Қауіпсіз сатып алу және бүкіл Қазақстан бойынша жылдам жеткізу',
     },
     stickyBar: {

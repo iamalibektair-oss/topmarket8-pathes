@@ -36,6 +36,21 @@ function parseLanguageParam(raw: string | null): Language | null {
   return null;
 }
 
+function renderSellerHint(text: string, brandName: string) {
+  const idx = text.indexOf(brandName);
+  if (idx === -1) {
+    return text;
+  }
+
+  return (
+    <>
+      {text.slice(0, idx)}
+      <span className="font-semibold text-[#1F2421]">{brandName}</span>
+      {text.slice(idx + brandName.length)}
+    </>
+  );
+}
+
 function getInitialLanguage(): Language {
   if (typeof window === 'undefined') {
     return 'ru';
@@ -255,9 +270,14 @@ export default function App() {
 
                   <KaspiButton label={t.hero.ctaText} variant="primary" />
 
-                  <p className="text-xs leading-relaxed text-[#5A605C] text-center">
-                    {t.hero.deliveryNote}
-                  </p>
+                  <div className="space-y-1.5 pt-0.5 text-center">
+                    <p className="text-[12.5px] leading-relaxed text-[#4E5450]">
+                      {renderSellerHint(t.hero.sellerHint, LANDING_CONFIG.BRAND_NAME)}
+                    </p>
+                    <p className="text-xs leading-relaxed text-[#6B716D]">
+                      {t.hero.deliveryNote}
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -784,12 +804,18 @@ export default function App() {
 
                     <KaspiButton label={t.finalCta.ctaText} variant="primary" />
 
-                    <div className="flex items-center justify-center gap-1.5 text-xs text-[#5A605C]">
-                      <ShieldCheck
-                        className="w-4 h-4 text-[#A67E32] shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{t.finalCta.guaranteeNote}</span>
+                    <div className="space-y-2 pt-0.5 text-center">
+                      <p className="text-[12.5px] leading-relaxed text-[#4E5450]">
+                        {renderSellerHint(t.finalCta.sellerHint, LANDING_CONFIG.BRAND_NAME)}
+                      </p>
+
+                      <div className="flex items-center justify-center gap-1.5 text-xs text-[#5A605C]">
+                        <ShieldCheck
+                          className="w-4 h-4 text-[#A67E32] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{t.finalCta.guaranteeNote}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
