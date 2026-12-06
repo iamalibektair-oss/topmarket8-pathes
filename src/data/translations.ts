@@ -41,6 +41,7 @@ export interface TranslationSchema {
     ctaShort: string;
     langRu: string;
     langKz: string;
+    langSwitchAria: string;
   };
   hero: {
     trustHighlight: string;
@@ -51,9 +52,7 @@ export interface TranslationSchema {
     jarSubcaption: string;
     imageFallbackLabel: string;
     priceLabel: string;
-    timerLabel: string;
-    timerMin: string;
-    timerSec: string;
+    orderMeta: string;
     ctaText: string;
     deliveryNote: string;
   };
@@ -124,7 +123,7 @@ export interface TranslationSchema {
     eyebrow: string;
     title: string;
     productName: string;
-    kaspiBadge: string;
+    priceMeta: string;
     packageNote: string;
     ctaText: string;
     guaranteeNote: string;
@@ -136,7 +135,8 @@ export interface TranslationSchema {
   footer: {
     copyright: string;
     note: string;
-    instagramLabel: string;
+    instagramPrompt: string;
+    instagramHandle: string;
   };
 }
 
@@ -146,6 +146,7 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       ctaShort: 'Kaspi.kz',
       langRu: 'РУС',
       langKz: 'ҚАЗ',
+      langSwitchAria: 'Выбор языка сайта',
     },
     hero: {
       trustHighlight: 'Хит продаж на Kaspi.kz',
@@ -156,13 +157,11 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       jarCaption: '60 патчей (30 пар) в баночке',
       jarSubcaption: 'гигиеническая лопаточка в комплекте',
       imageFallbackLabel: 'HOUMAI Gold Eye Mask · 60 шт.',
-      priceLabel: 'Цена на Kaspi.kz',
-      timerLabel: 'Спеццена 3 490 ₸ действует',
-      timerMin: 'мин',
-      timerSec: 'сек',
+      priceLabel: 'Цена на Kaspi.kz · Рассрочка 0-0-12',
+      orderMeta: '60 шт. (30 пар) · TopMarket8',
       ctaText: 'Купить на Kaspi.kz',
       deliveryNote:
-        'Бесплатная доставка Kaspi Доставкой · Оплата при получении или в рассрочку',
+        'Быстрая доставка Kaspi Доставкой по Казахстану · Оплата Kaspi Gold, Kaspi Red или в рассрочку',
     },
     problems: {
       eyebrow: 'Ежедневный уход',
@@ -392,7 +391,7 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
           id: 'delivery',
           question: 'Как быстро придёт заказ и как оплатить?',
           answer:
-            'Заказ оформляется через наш официальный магазин на Kaspi.kz. Доступна бесплатная Kaspi Доставка по Казахстану (от 1 дня в крупных городах), оплата Kaspi Gold, Kaspi Red и рассрочка 0-0-12.',
+            'Заказ оформляется через наш официальный магазин TopMarket8 на Kaspi.kz. Доступна бесплатная Kaspi Доставка по Казахстану (от 1 дня в крупных городах), оплата Kaspi Gold, Kaspi Red и рассрочка 0-0-12.',
         },
       ],
     },
@@ -400,7 +399,7 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       eyebrow: 'Официальный магазин TopMarket8 на Kaspi.kz',
       title: 'Подарите коже вокруг глаз утреннюю свежесть уже завтра',
       productName: LANDING_CONFIG.PRODUCT_NAME_RU,
-      kaspiBadge: 'Kaspi Red · Рассрочка 0-0-12',
+      priceMeta: 'Цена на Kaspi.kz · Рассрочка 0-0-12',
       packageNote: '60 патчей (30 пар) · Лопаточка и защитная мембрана внутри',
       ctaText: 'Купить на Kaspi.kz',
       guaranteeNote: 'Безопасная покупка и быстрая доставка по всему Казахстану',
@@ -412,7 +411,8 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
     footer: {
       copyright: '© 2026 TopMarket8',
       note: 'Официальный магазин на маркетплейсе Kaspi.kz',
-      instagramLabel: 'Instagram @top_market_8',
+      instagramPrompt: 'Наш Instagram',
+      instagramHandle: '@top_market_8',
     },
   },
   kz: {
@@ -420,6 +420,7 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       ctaShort: 'Kaspi.kz',
       langRu: 'РУС',
       langKz: 'ҚАЗ',
+      langSwitchAria: 'Сайт тілін таңдау',
     },
     hero: {
       trustHighlight: 'Kaspi.kz хит тауары',
@@ -430,13 +431,11 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       jarCaption: 'Құтыда 60 патчи (30 жұп)',
       jarSubcaption: 'гигиеналық қалақша жиынтықта',
       imageFallbackLabel: 'HOUMAI Gold Eye Mask · 60 дана',
-      priceLabel: 'Kaspi.kz бағасы',
-      timerLabel: '3 490 ₸ арнайы баға уақыты',
-      timerMin: 'мин',
-      timerSec: 'сек',
+      priceLabel: 'Kaspi.kz бағасы · 0-0-12 бөліп төлеу',
+      orderMeta: '60 дана (30 жұп) · TopMarket8',
       ctaText: 'Kaspi.kz-те сатып алу',
       deliveryNote:
-        'Kaspi Жеткізумен тегін жеткізу · Алған кезде төлеу немесе бөліп төлеу',
+        'Kaspi Жеткізумен Қазақстан бойынша жылдам жеткізу · Kaspi Gold, Kaspi Red немесе бөліп төлеу',
     },
     problems: {
       eyebrow: 'Күнделікті күтім',
@@ -666,7 +665,7 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
           id: 'delivery',
           question: 'Тапсырыс қанша уақытта келеді және қалай төлеуге болады?',
           answer:
-            'Тапсырыс Kaspi.kz-тегі ресми дүкеніміз арқылы рәсімделеді. Бүкіл Қазақстан бойынша тегін Kaspi Жеткізу (ірі қалаларда 1 күннен бастап), Kaspi Gold, Kaspi Red және 0-0-12 бөліп төлеу қолжетімді.',
+            'Тапсырыс Kaspi.kz-тегі TopMarket8 ресми дүкені арқылы рәсімделеді. Бүкіл Қазақстан бойынша тегін Kaspi Жеткізу (ірі қалаларда 1 күннен бастап), Kaspi Gold, Kaspi Red және 0-0-12 бөліп төлеу қолжетімді.',
         },
       ],
     },
@@ -674,7 +673,7 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       eyebrow: 'Kaspi.kz-тегі TopMarket8 ресми дүкені',
       title: 'Ертең таңертең-ақ көз айналасына балғындық сыйлаңыз',
       productName: LANDING_CONFIG.PRODUCT_NAME_KZ,
-      kaspiBadge: 'Kaspi Red · 0-0-12 бөліп төлеу',
+      priceMeta: 'Kaspi.kz бағасы · 0-0-12 бөліп төлеу',
       packageNote: '60 патчи (30 жұп) · Ішінде қалақша мен қорғаныш мембранасы бар',
       ctaText: 'Kaspi.kz-те сатып алу',
       guaranteeNote: 'Қауіпсіз сатып алу және бүкіл Қазақстан бойынша жылдам жеткізу',
@@ -686,7 +685,8 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
     footer: {
       copyright: '© 2026 TopMarket8',
       note: 'Kaspi.kz маркетплейсіндегі ресми дүкен',
-      instagramLabel: 'Instagram @top_market_8',
+      instagramPrompt: 'Біздің Instagram',
+      instagramHandle: '@top_market_8',
     },
   },
 };

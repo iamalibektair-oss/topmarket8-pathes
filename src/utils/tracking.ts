@@ -1,6 +1,6 @@
 import { LANDING_CONFIG } from '../config/landingConfig';
 
-const STORAGE_KEY = 'aura_utm_tracking_params';
+const STORAGE_KEY = 'topmarket8_utm_tracking_params';
 
 export type TrackingParams = Partial<
   Record<(typeof LANDING_CONFIG.TRACKING_KEYS)[number], string>
@@ -98,7 +98,11 @@ export function buildKaspiUrl(): string {
   }
 }
 
-export function trackMetaLead(): void {
+/**
+ * Fires Meta Pixel InitiateCheckout event safely without price values
+ * before redirecting to the Mobzio Kaspi deep link.
+ */
+export function trackMetaInitiateCheckout(): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -106,8 +110,9 @@ export function trackMetaLead(): void {
   try {
     if (typeof window.fbq === 'function') {
       const tracking = getStoredTrackingParams();
-      window.fbq('track', 'Lead', {
+      window.fbq('track', 'InitiateCheckout', {
         content_name: LANDING_CONFIG.CONTENT_NAME,
+        content_category: 'Skincare',
         currency: LANDING_CONFIG.CURRENCY,
         value: LANDING_CONFIG.PRICE_NUMERIC,
         ...tracking,

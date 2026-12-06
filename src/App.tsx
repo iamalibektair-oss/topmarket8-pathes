@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
-  Clock,
   CreditCard,
   Droplets,
   Feather,
+  Globe,
   Instagram,
   Monitor,
   Moon,
@@ -26,18 +26,50 @@ import { captureTrackingParams } from './utils/tracking';
 const PROBLEM_ICONS = [Droplets, Moon, Feather, Sun] as const;
 const SUITABLE_ICONS = [Users, Monitor, Plane, CheckCircle2] as const;
 const GUARANTEE_ICONS = [Store, CreditCard, Truck, ShieldCheck] as const;
+const LANG_STORAGE_KEY = 'topmarket8_lang';
+
+function parseLanguageParam(raw: string | null): Language | null {
+  if (!raw) return null;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'kz' || normalized === 'kk') return 'kz';
+  if (normalized === 'ru') return 'ru';
+  return null;
+}
+
+function getInitialLanguage(): Language {
+  if (typeof window === 'undefined') {
+    return 'ru';
+  }
+
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const urlLang = parseLanguageParam(params.get('lang'));
+    if (urlLang) {
+      window.localStorage.setItem(LANG_STORAGE_KEY, urlLang);
+      return urlLang;
+    }
+
+    const storedLang = parseLanguageParam(
+      window.localStorage.getItem(LANG_STORAGE_KEY)
+    );
+    if (storedLang) {
+      return storedLang;
+    }
+  } catch {
+    // Ignore storage/URL errors in restricted webviews
+  }
+
+  return 'ru';
+}
 
 export default function App() {
-  const [lang, setLang] = useState<Language>('ru');
+  const [lang, setLang] = useState<Language>(getInitialLanguage);
   const [openFaqId, setOpenFaqId] = useState<string | null>('duration');
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [textureImgFailed, setTextureImgFailed] = useState(false);
   const [beforeImgFailed, setBeforeImgFailed] = useState(false);
   const [afterImgFailed, setAfterImgFailed] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState<number>(
-    LANDING_CONFIG.COUNTDOWN_MINUTES * 60
-  );
   const heroCtaRef = useRef<HTMLDivElement | null>(null);
 
   const t = TRANSLATIONS[lang];
@@ -45,66 +77,47 @@ export default function App() {
     lang === 'ru'
       ? LANDING_CONFIG.PRODUCT_NAME_RU
       : LANDING_CONFIG.PRODUCT_NAME_KZ;
-  const installmentText =
-    lang === 'ru'
-      ? LANDING_CONFIG.INSTALLMENT_TEXT_RU
-      : LANDING_CONFIG.INSTALLMENT_TEXT_KZ;
 
   // Persist incoming UTM parameters & fbclid in sessionStorage on initial mount
   useEffect(() => {
     captureTrackingParams();
   }, []);
 
-  // 20-minute countdown timer persisted in sessionStorage
-  useEffect(() => {
-    const durationMs = LANDING_CONFIG.COUNTDOWN_MINUTES * 60 * 1000;
-    const storageKey = 'topmarket8_offer_deadline_ms';
-
-    const getOrCreateDeadline = (): number => {
-      try {
-        const raw = window.sessionStorage.getItem(storageKey);
-        const parsed = raw ? Number(raw) : 0;
-        if (parsed > Date.now()) {
-          return parsed;
-        }
-        const nextDeadline = Date.now() + durationMs;
-        window.sessionStorage.setItem(storageKey, String(nextDeadline));
-        return nextDeadline;
-      } catch {
-        return Date.now() + durationMs;
-      }
-    };
-
-    let deadline = getOrCreateDeadline();
-
-    const updateTimer = () => {
-      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-      if (remaining === 0) {
-        deadline = Date.now() + durationMs;
-        try {
-          window.sessionStorage.setItem(storageKey, String(deadline));
-        } catch {
-          // ignore storage errors
-        }
-        setSecondsLeft(LANDING_CONFIG.COUNTDOWN_MINUTES * 60);
-      } else {
-        setSecondsLeft(remaining);
-      }
-    };
-
-    updateTimer();
-    const intervalId = window.setInterval(updateTimer, 1000);
-    return () => window.clearInterval(intervalId);
-  }, []);
-
-  const minutesStr = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
-  const secondsStr = String(secondsLeft % 60).padStart(2, '0');
-  const formattedTimer = `${minutesStr}:${secondsStr}`;
-
-  // Keep <html lang="..."> synced with selected language
+  // Sync <html lang="...">, localStorage, and ?lang= URL param
   useEffect(() => {
     document.documentElement.lang = lang === 'kz' ? 'kk' : 'ru';
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // Ignore storage errors
+    }
   }, [lang]);
+
+  // Listen to browser back/forward navigation for ?lang= changes
+  useEffect(() => {
+    const handlePopState = () => {
+      const next = parseLanguageParam(
+        new URLSearchParams(window.location.search).get('lang')
+      );
+      if (next) {
+        setLang(next);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleLanguageChange = (nextLang: Language) => {
+    setLang(nextLang);
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, nextLang);
+      const url = new URL(window.location.href);
+      url.searchParams.set('lang', nextLang);
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      // Ignore URL/history errors in restricted webviews
+    }
+  };
 
   // Show mobile sticky footer bar only after scrolling past the hero CTA
   useEffect(() => {
@@ -132,76 +145,56 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1F2421] flex flex-col">
-      {/* 1. Sticky Minimalist Header (46px) + Slim Live Timer Strip (28px) */}
-      <div className="sticky top-0 z-40">
-        <header className="h-[46px] bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#EAE2D3]">
-          <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
-            <a
-              href="#top"
-              className="font-serif text-lg sm:text-xl font-semibold tracking-[0.14em] text-[#1F2421] whitespace-nowrap shrink-0"
+      {/* 1. Sticky Minimalist Header with Prominent Language Switch Capsule */}
+      <header className="sticky top-0 z-40 h-[58px] bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#EAE2D3]">
+        <div className="max-w-6xl mx-auto h-full px-3.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          <a
+            href="#top"
+            className="font-serif text-[17px] sm:text-xl font-semibold tracking-[0.1em] text-[#1F2421] whitespace-nowrap shrink-0"
+          >
+            {LANDING_CONFIG.BRAND_NAME}
+          </a>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div
+              role="group"
+              aria-label={t.header.langSwitchAria}
+              className="inline-flex items-center gap-1 p-1 rounded-full bg-[#EFE7D6] border border-[#D4C29E] shadow-2xs"
             >
-              {LANDING_CONFIG.BRAND_NAME}
-            </a>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <div
-                role="group"
-                aria-label="Language switch"
-                className="inline-flex items-center p-0.5 rounded-lg bg-[#EFE9DC] border border-[#E3D8C3]"
-              >
-                <button
-                  type="button"
-                  onClick={() => setLang('ru')}
-                  aria-pressed={lang === 'ru'}
-                  className={`min-h-[28px] px-2 py-0.5 text-xs font-semibold rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                    lang === 'ru'
-                      ? 'bg-white text-[#1F2421] shadow-xs'
-                      : 'text-[#5A605C] hover:text-[#1F2421]'
-                  }`}
-                >
-                  {t.header.langRu}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang('kz')}
-                  aria-pressed={lang === 'kz'}
-                  className={`min-h-[28px] px-2 py-0.5 text-xs font-semibold rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                    lang === 'kz'
-                      ? 'bg-white text-[#1F2421] shadow-xs'
-                      : 'text-[#5A605C] hover:text-[#1F2421]'
-                  }`}
-                >
-                  {t.header.langKz}
-                </button>
-              </div>
-
-              <KaspiButton
-                label={t.header.ctaShort}
-                variant="compact"
-                className="min-h-[34px] py-1"
-              />
-            </div>
-          </div>
-        </header>
-
-        {/* Always-visible slim 28px countdown ribbon */}
-        <div className="h-[28px] bg-[#1F2421] text-[#FAF8F5] border-b border-[#323834]">
-          <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-center sm:justify-between gap-2.5 text-[11px] sm:text-xs">
-            <div className="flex items-center gap-1.5 text-[#EFE9DC] truncate">
-              <Clock
-                className="w-3.5 h-3.5 text-[#F3D78E] shrink-0"
+              <Globe
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#8C6A28] ml-1.5 mr-0.5 shrink-0"
                 aria-hidden="true"
               />
-              <span className="truncate">{t.hero.timerLabel}</span>
+              <button
+                type="button"
+                onClick={() => handleLanguageChange('kz')}
+                aria-pressed={lang === 'kz'}
+                className={`min-h-[36px] px-2.5 sm:px-3 py-1 text-xs font-bold tracking-wide rounded-full transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2421] ${
+                  lang === 'kz'
+                    ? 'bg-[#1F2421] text-[#FAF8F5] shadow-xs'
+                    : 'text-[#4E5450] hover:text-[#1F2421] hover:bg-white/60'
+                }`}
+              >
+                {t.header.langKz}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleLanguageChange('ru')}
+                aria-pressed={lang === 'ru'}
+                className={`min-h-[36px] px-2.5 sm:px-3 py-1 text-xs font-bold tracking-wide rounded-full transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2421] ${
+                  lang === 'ru'
+                    ? 'bg-[#1F2421] text-[#FAF8F5] shadow-xs'
+                    : 'text-[#4E5450] hover:text-[#1F2421] hover:bg-white/60'
+                }`}
+              >
+                {t.header.langRu}
+              </button>
             </div>
-            <div className="flex items-center gap-1 font-mono font-bold text-[#F3D78E] tabular-nums tracking-wider shrink-0">
-              <span>{minutesStr}</span>
-              <span>:</span>
-              <span>{secondsStr}</span>
-            </div>
+
+            <KaspiButton label={t.header.ctaShort} variant="compact" />
           </div>
         </div>
-      </div>
+      </header>
 
       <main id="top" className="flex-1">
         {/* 2. Hero Section */}
@@ -246,58 +239,18 @@ export default function App() {
                   ref={heroCtaRef}
                   className="bg-white border border-[#EAE2D3] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_24px_-12px_rgba(31,36,33,0.08)]"
                 >
-                  <div className="flex items-baseline justify-between gap-4 border-b border-[#F2ECE0] pb-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#F2ECE0] pb-3">
                     <div>
-                      <p className="text-xs text-[#5A605C] mb-0.5">
-                        {t.hero.priceLabel}
-                      </p>
                       <p className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[#1F2421] tabular-nums leading-none">
                         {LANDING_CONFIG.PRICE_KZT}
                       </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-[13px] font-semibold text-[#A67E32]">
-                        {installmentText}
-                      </p>
-                      <p className="text-xs text-[#5A605C] mt-0.5 tabular-nums">
-                        {t.stickyBar.meta}
+                      <p className="text-xs font-medium text-[#A67E32] mt-1.5">
+                        {t.hero.priceLabel}
                       </p>
                     </div>
-                  </div>
-
-                  {/* Prominent Split Countdown Block */}
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#FBF6EB] border border-[#E3D3B3]">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Clock
-                        className="w-4 h-4 text-[#A67E32] shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span className="text-xs sm:text-[13px] font-semibold text-[#1F2421] leading-snug">
-                        {t.hero.timerLabel}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="flex flex-col items-center justify-center min-w-[42px] px-2 py-1 rounded-lg bg-[#1F2421] text-[#F3D78E]">
-                        <span className="font-mono text-base font-bold tabular-nums leading-none">
-                          {minutesStr}
-                        </span>
-                        <span className="text-[9px] text-[#D7D2C8] leading-tight mt-0.5">
-                          {t.hero.timerMin}
-                        </span>
-                      </div>
-                      <span className="font-mono text-base font-bold text-[#1F2421]">
-                        :
-                      </span>
-                      <div className="flex flex-col items-center justify-center min-w-[42px] px-2 py-1 rounded-lg bg-[#1F2421] text-[#F3D78E]">
-                        <span className="font-mono text-base font-bold tabular-nums leading-none">
-                          {secondsStr}
-                        </span>
-                        <span className="text-[9px] text-[#D7D2C8] leading-tight mt-0.5">
-                          {t.hero.timerSec}
-                        </span>
-                      </div>
-                    </div>
+                    <p className="text-xs text-[#5A605C] sm:text-right">
+                      {t.hero.orderMeta}
+                    </p>
                   </div>
 
                   <KaspiButton label={t.hero.ctaText} variant="primary" />
@@ -819,48 +772,14 @@ export default function App() {
                     </p>
                   </div>
 
-                  <div className="space-y-3 pt-2 border-t border-[#F2ECE0]">
-                    <div className="flex items-baseline justify-between gap-3">
+                  <div className="space-y-3.5 pt-3 border-t border-[#EAE2D3]">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <span className="text-[28px] font-bold text-[#1F2421] tabular-nums leading-none">
                         {LANDING_CONFIG.PRICE_KZT}
                       </span>
                       <span className="text-[13px] font-semibold text-[#A67E32]">
-                        {t.finalCta.kaspiBadge}
+                        {t.finalCta.priceMeta}
                       </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white border border-[#E3D3B3]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Clock
-                          className="w-4 h-4 text-[#A67E32] shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="text-xs sm:text-[13px] font-semibold text-[#1F2421] leading-snug">
-                          {t.hero.timerLabel}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="flex flex-col items-center justify-center min-w-[40px] px-2 py-1 rounded-lg bg-[#1F2421] text-[#F3D78E]">
-                          <span className="font-mono text-sm font-bold tabular-nums leading-none">
-                            {minutesStr}
-                          </span>
-                          <span className="text-[9px] text-[#D7D2C8] leading-tight mt-0.5">
-                            {t.hero.timerMin}
-                          </span>
-                        </div>
-                        <span className="font-mono text-sm font-bold text-[#1F2421]">
-                          :
-                        </span>
-                        <div className="flex flex-col items-center justify-center min-w-[40px] px-2 py-1 rounded-lg bg-[#1F2421] text-[#F3D78E]">
-                          <span className="font-mono text-sm font-bold tabular-nums leading-none">
-                            {secondsStr}
-                          </span>
-                          <span className="text-[9px] text-[#D7D2C8] leading-tight mt-0.5">
-                            {t.hero.timerSec}
-                          </span>
-                        </div>
-                      </div>
                     </div>
 
                     <KaspiButton label={t.finalCta.ctaText} variant="primary" />
@@ -881,8 +800,8 @@ export default function App() {
       </main>
 
       {/* Footer with bottom clearance for mobile sticky bar */}
-      <footer className="border-t border-[#EAE2D3] bg-[#FAF8F5] pt-6 pb-24 md:pb-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5A605C]">
+      <footer className="border-t border-[#EAE2D3] bg-[#FAF8F5] pt-7 pb-24 md:pb-9">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5A605C]">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
             <span className="font-semibold text-[#1F2421]">{t.footer.copyright}</span>
             <span aria-hidden="true">·</span>
@@ -893,15 +812,17 @@ export default function App() {
             href={LANDING_CONFIG.INSTAGRAM_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg text-[#1F2421] hover:text-[#A67E32] hover:bg-[#F3EAD8]/50 font-medium transition-colors duration-150 whitespace-nowrap shrink-0"
+            aria-label={`${t.footer.instagramPrompt} ${t.footer.instagramHandle}`}
+            className="inline-flex items-center gap-2.5 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-[#D8C7A4] hover:border-[#A67E32] hover:bg-[#FBF6EB] text-[#1F2421] shadow-2xs transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A67E32]"
           >
             <Instagram className="w-4 h-4 text-[#A67E32] shrink-0" aria-hidden="true" />
-            <span>{t.footer.instagramLabel}</span>
+            <span className="text-[#5A605C] font-normal">{t.footer.instagramPrompt}:</span>
+            <span className="font-semibold text-[#1F2421]">{t.footer.instagramHandle}</span>
           </a>
         </div>
       </footer>
 
-      {/* Mobile Sticky Bottom CTA Bar (compact ~52px, appears below Hero CTA) */}
+      {/* Mobile Sticky Bottom CTA Bar (compact ~60px, appears below Hero CTA) */}
       <div
         aria-hidden={!showStickyBar}
         className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#EAE2D3] px-3.5 py-2 shadow-[0_-8px_24px_-12px_rgba(31,36,33,0.16)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
@@ -910,18 +831,12 @@ export default function App() {
             : 'translate-y-full opacity-0 pointer-events-none'
         }`}
       >
-        <div className="flex items-center justify-between gap-2.5 max-w-md mx-auto">
-          <div className="min-w-0 flex flex-col gap-0.5">
-            <div className="flex items-center gap-2">
-              <span className="text-[17px] font-bold text-[#1F2421] tabular-nums leading-none">
-                {LANDING_CONFIG.PRICE_KZT}
-              </span>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#1F2421] text-[#F3D78E] font-mono text-[11px] font-bold tabular-nums leading-none">
-                <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>{formattedTimer}</span>
-              </span>
-            </div>
-            <p className="text-[11px] text-[#5A605C] truncate">
+        <div className="flex items-center justify-between gap-3 max-w-md mx-auto">
+          <div className="min-w-0">
+            <p className="text-[18px] font-bold text-[#1F2421] tabular-nums leading-tight">
+              {LANDING_CONFIG.PRICE_KZT}
+            </p>
+            <p className="text-xs text-[#5A605C] truncate">
               {t.stickyBar.meta}
             </p>
           </div>
@@ -933,23 +848,17 @@ export default function App() {
       {/* Desktop Floating Corner Dock (unobtrusive, always nearby below Hero) */}
       <div
         aria-hidden={!showStickyBar}
-        className={`hidden md:flex fixed bottom-5 right-5 z-40 items-center gap-3.5 bg-white/95 backdrop-blur-md border border-[#E2D6BE] rounded-2xl px-4 py-2.5 shadow-[0_12px_28px_-10px_rgba(31,36,33,0.18)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`hidden md:flex fixed bottom-5 right-5 z-40 items-center gap-4 bg-white/95 backdrop-blur-md border border-[#E2D6BE] rounded-2xl px-4 py-2.5 shadow-[0_12px_28px_-10px_rgba(31,36,33,0.18)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           showStickyBar
             ? 'translate-y-0 opacity-100'
             : 'translate-y-4 opacity-0 pointer-events-none'
         }`}
       >
-        <div className="flex items-center gap-3">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1F2421] text-[#F3D78E] font-mono text-sm font-bold tabular-nums">
-            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{formattedTimer}</span>
-          </div>
-          <div className="leading-tight">
-            <p className="text-sm font-bold text-[#1F2421] tabular-nums">
-              {LANDING_CONFIG.PRICE_KZT}
-            </p>
-            <p className="text-[11px] text-[#5A605C]">{t.stickyBar.meta}</p>
-          </div>
+        <div className="leading-tight">
+          <p className="text-base font-bold text-[#1F2421] tabular-nums">
+            {LANDING_CONFIG.PRICE_KZT}
+          </p>
+          <p className="text-xs text-[#5A605C] mt-0.5">{t.stickyBar.meta}</p>
         </div>
 
         <KaspiButton label={t.stickyBar.ctaText} variant="sticky" />
