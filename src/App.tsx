@@ -1,32 +1,35 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { motion, MotionConfig } from 'motion/react';
 import {
-  CheckCircle2,
+  ArrowUpRight,
   ChevronDown,
-  CreditCard,
-  Droplets,
   Feather,
   Globe,
   Instagram,
   Monitor,
   Moon,
-  Plane,
+  Play,
   ShieldCheck,
   Snowflake,
+  Sparkles,
   Star,
-  Store,
-  Sun,
-  Truck,
-  Users,
 } from 'lucide-react';
 import { KaspiButton } from './components/KaspiButton';
-import { LANDING_CONFIG } from './config/landingConfig';
-import { Language, TRANSLATIONS } from './data/translations';
-import { captureTrackingParams } from './utils/tracking';
+import { LANDING_CONFIG, VideoClipConfig } from './config/landingConfig';
+import { Language, TRANSLATIONS, VideoSlotCopy } from './data/translations';
+import {
+  buildKaspiUrl,
+  captureTrackingParams,
+  trackMetaInitiateCheckout,
+} from './utils/tracking';
 
-const PROBLEM_ICONS = [Droplets, Moon, Feather, Sun] as const;
-const SUITABLE_ICONS = [Users, Monitor, Plane, CheckCircle2] as const;
-const GUARANTEE_ICONS = [Store, CreditCard, Truck, ShieldCheck] as const;
+const SCENARIO_ICONS = [Moon, Monitor, Sparkles, Feather] as const;
 const LANG_STORAGE_KEY = 'topmarket8_lang';
+
+const REVEAL_TRANSITION = {
+  duration: 0.45,
+  ease: [0.16, 1, 0.3, 1] as const,
+};
 
 function parseLanguageParam(raw: string | null): Language | null {
   if (!raw) return null;
@@ -34,21 +37,6 @@ function parseLanguageParam(raw: string | null): Language | null {
   if (normalized === 'kz' || normalized === 'kk') return 'kz';
   if (normalized === 'ru') return 'ru';
   return null;
-}
-
-function renderSellerHint(text: string, brandName: string) {
-  const idx = text.indexOf(brandName);
-  if (idx === -1) {
-    return text;
-  }
-
-  return (
-    <>
-      {text.slice(0, idx)}
-      <span className="font-semibold text-[#1F2421]">{brandName}</span>
-      {text.slice(idx + brandName.length)}
-    </>
-  );
 }
 
 function getInitialLanguage(): Language {
@@ -71,20 +59,36 @@ function getInitialLanguage(): Language {
       return storedLang;
     }
   } catch {
-    // Ignore storage/URL errors in restricted webviews
+    // Ignore storage/URL access errors in restricted webviews
   }
 
   return 'ru';
 }
 
+function renderSellerHint(text: string, brandName: string) {
+  const idx = text.indexOf(brandName);
+  if (idx === -1) {
+    return text;
+  }
+
+  return (
+    <>
+      {text.slice(0, idx)}
+      <span className="font-semibold text-[#1D1B1A]">{brandName}</span>
+      {text.slice(idx + brandName.length)}
+    </>
+  );
+}
+
 export default function App() {
   const [lang, setLang] = useState<Language>(getInitialLanguage);
-  const [openFaqId, setOpenFaqId] = useState<string | null>('duration');
+  const [openFaqId, setOpenFaqId] = useState<string | null>('slipping');
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
-  const [textureImgFailed, setTextureImgFailed] = useState(false);
   const [beforeImgFailed, setBeforeImgFailed] = useState(false);
   const [afterImgFailed, setAfterImgFailed] = useState(false);
+  const [textureImgFailed, setTextureImgFailed] = useState(false);
+  const [finalImgFailed, setFinalImgFailed] = useState(false);
   const heroCtaRef = useRef<HTMLDivElement | null>(null);
 
   const t = TRANSLATIONS[lang];
@@ -93,12 +97,12 @@ export default function App() {
       ? LANDING_CONFIG.PRODUCT_NAME_RU
       : LANDING_CONFIG.PRODUCT_NAME_KZ;
 
-  // Persist incoming UTM parameters & fbclid in sessionStorage on initial mount
+  // Capture fbclid and UTM parameters into localStorage on initial mount
   useEffect(() => {
     captureTrackingParams();
   }, []);
 
-  // Sync <html lang="...">, localStorage, and ?lang= URL param
+  // Keep <html lang> and localStorage synced with active language
   useEffect(() => {
     document.documentElement.lang = lang === 'kz' ? 'kk' : 'ru';
     try {
@@ -134,7 +138,7 @@ export default function App() {
     }
   };
 
-  // Show mobile sticky footer bar only after scrolling past the hero CTA
+  // Show mobile sticky footer bar & desktop dock only after scrolling past Hero CTA
   useEffect(() => {
     const target = heroCtaRef.current;
     if (!target || typeof IntersectionObserver === 'undefined') {
@@ -158,771 +162,876 @@ export default function App() {
     setOpenFaqId((prev) => (prev === id ? null : id));
   };
 
+  const kaspiStoreFooterHref = buildKaspiUrl(lang);
+
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1F2421] flex flex-col">
-      {/* 1. Sticky Minimalist Header with Prominent Language Switch Capsule */}
-      <header className="sticky top-0 z-40 h-[58px] bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#EAE2D3]">
-        <div className="max-w-6xl mx-auto h-full px-3.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
-          <a
-            href="#top"
-            className="font-serif text-[17px] sm:text-xl font-semibold tracking-[0.1em] text-[#1F2421] whitespace-nowrap shrink-0"
-          >
-            {LANDING_CONFIG.BRAND_NAME}
-          </a>
-
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div
-              role="group"
-              aria-label={t.header.langSwitchAria}
-              className="inline-flex items-center gap-1 p-1 rounded-full bg-[#EFE7D6] border border-[#D4C29E] shadow-2xs"
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#FFFDFB] text-[#1D1B1A] flex flex-col">
+        {/* 1. Sticky Pearl Header with Contrast Language Switcher */}
+        <header className="sticky top-0 z-40 h-[58px] bg-[#FFFDFB]/90 backdrop-blur-md border-b border-[#EFE2DE]">
+          <div className="max-w-6xl mx-auto h-full px-3.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-6">
+            <a
+              href="#top"
+              className="font-serif text-[17px] sm:text-xl font-semibold tracking-[0.08em] text-[#1D1B1A] whitespace-nowrap shrink-0"
             >
-              <Globe
-                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#8C6A28] ml-1.5 mr-0.5 shrink-0"
-                aria-hidden="true"
+              {LANDING_CONFIG.BRAND_NAME}
+            </a>
+
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <div
+                role="group"
+                aria-label={t.header.langSwitchAria}
+                className="inline-flex items-center gap-0.5 p-1 rounded-full bg-[#F8EAE6] border border-[#E7CFC8] shadow-2xs"
+              >
+                <Globe
+                  className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#9A722B] ml-1.5 mr-0.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleLanguageChange('kz')}
+                  aria-pressed={lang === 'kz'}
+                  className={`min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 text-xs font-bold tracking-wide rounded-full transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D1B1A] ${
+                    lang === 'kz'
+                      ? 'bg-[#1D1B1A] text-[#FFFDFB] shadow-xs'
+                      : 'text-[#595250] hover:text-[#1D1B1A] hover:bg-white/70'
+                  }`}
+                >
+                  {t.header.langKz}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleLanguageChange('ru')}
+                  aria-pressed={lang === 'ru'}
+                  className={`min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 text-xs font-bold tracking-wide rounded-full transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D1B1A] ${
+                    lang === 'ru'
+                      ? 'bg-[#1D1B1A] text-[#FFFDFB] shadow-xs'
+                      : 'text-[#595250] hover:text-[#1D1B1A] hover:bg-white/70'
+                  }`}
+                >
+                  {t.header.langRu}
+                </button>
+              </div>
+
+              <KaspiButton
+                label={t.header.ctaShort}
+                lang={lang}
+                variant="compact"
               />
-              <button
-                type="button"
-                onClick={() => handleLanguageChange('kz')}
-                aria-pressed={lang === 'kz'}
-                className={`min-h-[36px] px-2.5 sm:px-3 py-1 text-xs font-bold tracking-wide rounded-full transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2421] ${
-                  lang === 'kz'
-                    ? 'bg-[#1F2421] text-[#FAF8F5] shadow-xs'
-                    : 'text-[#4E5450] hover:text-[#1F2421] hover:bg-white/60'
-                }`}
-              >
-                {t.header.langKz}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleLanguageChange('ru')}
-                aria-pressed={lang === 'ru'}
-                className={`min-h-[36px] px-2.5 sm:px-3 py-1 text-xs font-bold tracking-wide rounded-full transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2421] ${
-                  lang === 'ru'
-                    ? 'bg-[#1F2421] text-[#FAF8F5] shadow-xs'
-                    : 'text-[#4E5450] hover:text-[#1F2421] hover:bg-white/60'
-                }`}
-              >
-                {t.header.langRu}
-              </button>
             </div>
-
-            <KaspiButton label={t.header.ctaShort} variant="compact" />
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main id="top" className="flex-1">
-        {/* 2. Hero Section */}
-        <section className="pt-5 pb-10 sm:pt-10 sm:pb-14 lg:pt-12 lg:pb-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-12 items-stretch">
-              {/* Left Column: Copy & Primary Conversion Module */}
-              <div className="lg:col-span-6 flex flex-col justify-between gap-5">
-                <div className="space-y-3.5">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-[#8C6A28]">
-                    <span>{t.hero.trustHighlight}</span>
-                    <span aria-hidden="true" className="text-[#C59B4A]">
-                      ·
-                    </span>
-                    <span className="text-[#5A605C]">{t.hero.trustCount}</span>
+        <main id="top" className="flex-1">
+          {/* 2. Hero Section: Beauty Express / Dewy Glow */}
+          <section className="relative overflow-hidden bg-gradient-to-b from-[#FDF4F1] via-[#FFFDFB] to-[#FFFDFB] pt-5 pb-11 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-16">
+            {/* Soft radial dewy light accents */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 right-[-10%] w-[360px] h-[360px] sm:w-[520px] sm:h-[520px] rounded-full bg-[radial-gradient(circle,rgba(247,214,206,0.45)_0%,rgba(255,253,251,0)_70%)]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 left-[-12%] w-[300px] h-[300px] rounded-full bg-[radial-gradient(circle,rgba(243,229,216,0.5)_0%,rgba(255,253,251,0)_72%)]"
+            />
+
+            <div className="relative max-w-6xl mx-auto px-4 sm:px-6">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-12 items-stretch">
+                {/* Left Column: Headline, Copy & Primary Purchase Card */}
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={REVEAL_TRANSITION}
+                  className="lg:col-span-6 flex flex-col justify-between gap-5"
+                >
+                  <div className="space-y-3.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-[#9A722B]">
+                      <span>{t.hero.storeKicker}</span>
+                      <span aria-hidden="true" className="text-[#D4A69E]">
+                        ·
+                      </span>
+                      <span className="text-[#595250]">{t.hero.expressTag}</span>
+                    </div>
+
+                    <h1 className="font-serif text-[1.875rem] leading-[1.15] sm:text-[2.375rem] lg:text-[2.68rem] font-semibold tracking-[-0.015em] text-[#1D1B1A]">
+                      {t.hero.title}
+                    </h1>
+
+                    <p className="text-[15px] sm:text-base leading-[1.62] text-[#595250] max-w-xl">
+                      {t.hero.subtitle}
+                    </p>
                   </div>
 
-                  <h1 className="font-serif text-[1.875rem] leading-[1.16] sm:text-[2.375rem] lg:text-[2.65rem] font-semibold tracking-[-0.015em] text-[#1F2421]">
-                    {t.hero.title}
-                  </h1>
+                  {/* Mobile Product Visual (inline above purchase module on mobile) */}
+                  <div className="lg:hidden">
+                    <HeroProductShowcase
+                      src={LANDING_CONFIG.PRODUCT_IMAGE_URL}
+                      alt={productName}
+                      failed={heroImgFailed}
+                      onError={() => setHeroImgFailed(true)}
+                      fallbackLabel={t.hero.imageFallbackLabel}
+                      highlights={t.hero.highlights}
+                      caption={t.hero.jarCaption}
+                      subcaption={t.hero.jarSubcaption}
+                    />
+                  </div>
 
-                  <p className="text-[15px] sm:text-base leading-[1.6] text-[#4E5450] max-w-xl">
-                    {t.hero.subtitle}
-                  </p>
-                </div>
+                  {/* Primary Price & Kaspi CTA Module */}
+                  <div
+                    ref={heroCtaRef}
+                    className="bg-white/95 backdrop-blur-sm border border-[#EFE2DE] rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-[0_16px_38px_-18px_rgba(29,27,26,0.12)]"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#F5EAE6] pb-3">
+                      <div>
+                        <p className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[#1D1B1A] tabular-nums leading-none">
+                          {LANDING_CONFIG.PRICE_KZT}
+                        </p>
+                        <p className="text-xs font-semibold text-[#9A722B] mt-1.5">
+                          {t.hero.priceLabel}
+                        </p>
+                      </div>
+                      <p className="text-xs font-medium text-[#595250] sm:text-right">
+                        {t.hero.orderMeta}
+                      </p>
+                    </div>
 
-                {/* Mobile Product Visual (shown inline between copy and CTA on mobile for natural scan flow) */}
-                <div className="lg:hidden">
-                  <ProductHeroVisual
+                    <KaspiButton
+                      label={t.hero.ctaText}
+                      lang={lang}
+                      variant="primary"
+                    />
+
+                    <p className="text-[12.5px] leading-relaxed text-[#595250] text-center pt-0.5">
+                      {renderSellerHint(
+                        t.hero.sellerHint,
+                        LANDING_CONFIG.BRAND_NAME
+                      )}
+                    </p>
+                  </div>
+                </motion.div>
+
+                {/* Right Column: Desktop Glossy Product Showcase */}
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...REVEAL_TRANSITION, delay: 0.08 }}
+                  className="hidden lg:flex lg:col-span-6"
+                >
+                  <HeroProductShowcase
                     src={LANDING_CONFIG.PRODUCT_IMAGE_URL}
                     alt={productName}
                     failed={heroImgFailed}
                     onError={() => setHeroImgFailed(true)}
                     fallbackLabel={t.hero.imageFallbackLabel}
+                    highlights={t.hero.highlights}
                     caption={t.hero.jarCaption}
                     subcaption={t.hero.jarSubcaption}
+                    fillHeight
                   />
-                </div>
-
-                {/* Price & Kaspi CTA Module */}
-                <div
-                  ref={heroCtaRef}
-                  className="bg-white border border-[#EAE2D3] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_24px_-12px_rgba(31,36,33,0.08)]"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#F2ECE0] pb-3">
-                    <div>
-                      <p className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[#1F2421] tabular-nums leading-none">
-                        {LANDING_CONFIG.PRICE_KZT}
-                      </p>
-                      <p className="text-xs font-medium text-[#A67E32] mt-1.5">
-                        {t.hero.priceLabel}
-                      </p>
-                    </div>
-                    <p className="text-xs text-[#5A605C] sm:text-right">
-                      {t.hero.orderMeta}
-                    </p>
-                  </div>
-
-                  <KaspiButton label={t.hero.ctaText} variant="primary" />
-
-                  <div className="space-y-1.5 pt-0.5 text-center">
-                    <p className="text-[12.5px] leading-relaxed text-[#4E5450]">
-                      {renderSellerHint(t.hero.sellerHint, LANDING_CONFIG.BRAND_NAME)}
-                    </p>
-                    <p className="text-xs leading-relaxed text-[#6B716D]">
-                      {t.hero.deliveryNote}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: Desktop Product Visual */}
-              <div className="hidden lg:flex lg:col-span-6">
-                <ProductHeroVisual
-                  src={LANDING_CONFIG.PRODUCT_IMAGE_URL}
-                  alt={productName}
-                  failed={heroImgFailed}
-                  onError={() => setHeroImgFailed(true)}
-                  fallbackLabel={t.hero.imageFallbackLabel}
-                  caption={t.hero.jarCaption}
-                  subcaption={t.hero.jarSubcaption}
-                  fillHeight
-                />
+                </motion.div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* 3. Problems Solved */}
-        <section className="py-10 sm:py-14 bg-white border-y border-[#EAE2D3]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl mb-7 sm:mb-9">
-              <p className="text-[13px] font-semibold tracking-wide text-[#A67E32] mb-1.5">
-                {t.problems.eyebrow}
-              </p>
-              <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1F2421] leading-snug">
-                {t.problems.title}
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-              {t.problems.items.map((item, idx) => {
-                const Icon = PROBLEM_ICONS[idx % PROBLEM_ICONS.length];
-                return (
-                  <article
-                    key={item.id}
-                    className="bg-[#FAF8F5] border border-[#EAE2D3] rounded-2xl p-5 flex flex-col gap-3"
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-[#F3EAD8] text-[#A67E32] flex items-center justify-center shrink-0">
-                      <Icon className="w-5 h-5" aria-hidden="true" />
-                    </div>
-                    <h3 className="text-base font-semibold text-[#1F2421] leading-snug">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-[#5A605C]">
-                      {item.description}
-                    </p>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* 3.5 Before & After Results */}
-        <section className="py-10 sm:py-14 bg-[#FAF8F5]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl mb-7 sm:mb-9">
-              <p className="text-[13px] font-semibold tracking-wide text-[#A67E32] mb-1.5">
-                {t.beforeAfter.eyebrow}
-              </p>
-              <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1F2421] leading-snug mb-2.5">
-                {t.beforeAfter.title}
-              </h2>
-              <p className="text-[15px] leading-relaxed text-[#5A605C]">
-                {t.beforeAfter.subtitle}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:gap-6">
-              {/* Before Card */}
-              <article className="bg-white border border-[#EAE2D3] rounded-2xl overflow-hidden flex flex-col">
-                <div className="aspect-[4/3] w-full bg-[#F3EAD8]/45 relative overflow-hidden">
-                  {!beforeImgFailed ? (
-                    <img
-                      src={LANDING_CONFIG.BEFORE_IMAGE_URL}
-                      alt={t.beforeAfter.beforeLabel}
-                      referrerPolicy="no-referrer"
-                      loading="lazy"
-                      onError={() => setBeforeImgFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-[#F3EAD8] via-[#FAF8F5] to-[#E6D4B1] flex items-center justify-center p-4 text-center">
-                      <span className="font-serif text-base text-[#8C6A28]">
-                        {t.beforeAfter.beforeLabel}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="p-3.5 sm:p-5 space-y-1.5 flex-1">
-                  <div className="flex flex-wrap items-baseline justify-between gap-1">
-                    <h3 className="text-sm sm:text-base font-semibold text-[#1F2421]">
-                      {t.beforeAfter.beforeLabel}
-                    </h3>
-                    <span className="text-[11px] sm:text-xs text-[#5A605C] tabular-nums">
-                      {t.beforeAfter.beforeTime}
-                    </span>
-                  </div>
-                  <p className="text-xs sm:text-sm leading-relaxed text-[#5A605C]">
-                    {t.beforeAfter.beforeNote}
-                  </p>
-                </div>
-              </article>
-
-              {/* After Card */}
-              <article className="bg-white border border-[#D8C7A4] rounded-2xl overflow-hidden flex flex-col">
-                <div className="aspect-[4/3] w-full bg-[#F3EAD8]/45 relative overflow-hidden">
-                  {!afterImgFailed ? (
-                    <img
-                      src={LANDING_CONFIG.AFTER_IMAGE_URL}
-                      alt={t.beforeAfter.afterLabel}
-                      referrerPolicy="no-referrer"
-                      loading="lazy"
-                      onError={() => setAfterImgFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-[#F3EAD8] via-[#FAF8F5] to-[#E6D4B1] flex items-center justify-center p-4 text-center">
-                      <span className="font-serif text-base text-[#8C6A28]">
-                        {t.beforeAfter.afterLabel}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="p-3.5 sm:p-5 space-y-1.5 flex-1">
-                  <div className="flex flex-wrap items-baseline justify-between gap-1">
-                    <h3 className="text-sm sm:text-base font-semibold text-[#1F2421]">
-                      {t.beforeAfter.afterLabel}
-                    </h3>
-                    <span className="text-[11px] sm:text-xs font-medium text-[#8C6A28] tabular-nums">
-                      {t.beforeAfter.afterTime}
-                    </span>
-                  </div>
-                  <p className="text-xs sm:text-sm leading-relaxed text-[#4E5450]">
-                    {t.beforeAfter.afterNote}
-                  </p>
-                </div>
-              </article>
-            </div>
-
-            {/* 3-Metric Summary Strip */}
-            <div className="mt-4 sm:mt-5 bg-white border border-[#EAE2D3] rounded-2xl px-4 sm:px-6 py-4 grid grid-cols-3 gap-3 sm:gap-6 divide-x divide-[#EFE9DC]">
-              {t.beforeAfter.highlights.map((item) => (
-                <div key={item.metric} className="pl-3 first:pl-0">
-                  <p className="font-serif text-xl sm:text-2xl font-semibold text-[#1F2421] tabular-nums leading-tight">
-                    {item.metric}
-                  </p>
-                  <p className="text-[11px] sm:text-xs text-[#5A605C] mt-0.5 leading-snug">
-                    {item.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <p className="mt-3 text-[11px] text-[#7A7E7B]">
-              {t.beforeAfter.disclaimer}
-            </p>
-          </div>
-        </section>
-
-        {/* 3.8 Who It's For (Unisex) */}
-        <section className="py-10 sm:py-14 bg-white border-y border-[#EAE2D3]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl mb-7 sm:mb-9">
-              <p className="text-[13px] font-semibold tracking-wide text-[#A67E32] mb-1.5">
-                {t.suitableFor.eyebrow}
-              </p>
-              <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1F2421] leading-snug mb-2.5">
-                {t.suitableFor.title}
-              </h2>
-              <p className="text-[15px] leading-relaxed text-[#5A605C]">
-                {t.suitableFor.subtitle}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-              {t.suitableFor.items.map((item, idx) => {
-                const Icon = SUITABLE_ICONS[idx % SUITABLE_ICONS.length];
-                return (
-                  <article
-                    key={item.id}
-                    className="bg-[#FAF8F5] border border-[#EAE2D3] rounded-2xl p-5 flex flex-col gap-3"
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-[#F3EAD8] text-[#A67E32] flex items-center justify-center shrink-0">
-                      <Icon className="w-5 h-5" aria-hidden="true" />
-                    </div>
-                    <h3 className="text-base font-semibold text-[#1F2421] leading-snug">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-[#5A605C]">
-                      {item.description}
-                    </p>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* 4. Active Ingredients */}
-        <section className="py-10 sm:py-14 bg-[#FAF8F5]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-              <div className="lg:col-span-5 space-y-5">
-                <div>
-                  <p className="text-[13px] font-semibold tracking-wide text-[#A67E32] mb-1.5">
-                    {t.ingredients.eyebrow}
-                  </p>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1F2421] leading-snug mb-3">
-                    {t.ingredients.title}
-                  </h2>
-                  <p className="text-[15px] leading-relaxed text-[#5A605C]">
-                    {t.ingredients.subtitle}
-                  </p>
-                </div>
-
-                <div className="rounded-2xl overflow-hidden border border-[#EAE2D3] bg-white">
-                  <div className="aspect-[3/4] max-h-[420px] w-full relative overflow-hidden bg-white">
-                    {!textureImgFailed ? (
-                      <img
-                        src={LANDING_CONFIG.TEXTURE_IMAGE_URL}
-                        alt={t.ingredients.textureCaption}
-                        referrerPolicy="no-referrer"
-                        loading="lazy"
-                        onError={() => setTextureImgFailed(true)}
-                        className="w-full h-full object-contain"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-[#F3EAD8] via-[#FAF8F5] to-[#E9D7B3] flex items-center justify-center p-6 text-center">
-                        <p className="font-serif text-lg text-[#8C6A28]">
-                          {t.ingredients.textureCaption}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                  <div className="px-4 py-3 bg-white border-t border-[#EAE2D3] text-[13px] text-[#5A605C]">
-                    {t.ingredients.textureCaption}
-                  </div>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 bg-white border border-[#EAE2D3] rounded-2xl px-5 sm:px-7 py-2 divide-y divide-[#EAE2D3]">
-                {t.ingredients.items.map((ing, index) => (
-                  <div key={ing.id} className="py-5 first:pt-5 last:pb-5">
-                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mb-1.5">
-                      <span className="text-xs font-semibold text-[#C59B4A] tabular-nums">
-                        0{index + 1}.
-                      </span>
-                      <h3 className="text-base font-semibold text-[#1F2421]">
-                        {ing.name}
-                      </h3>
-                      <span aria-hidden="true" className="text-[#C59B4A]">
-                        ·
-                      </span>
-                      <span className="text-[13px] font-medium text-[#8C6A28]">
-                        {ing.role}
-                      </span>
-                    </div>
-                    <p className="text-sm leading-relaxed text-[#5A605C]">
-                      {ing.description}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 5. How to Use (3 Steps) */}
-        <section className="py-10 sm:py-14 bg-white border-y border-[#EAE2D3]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl mb-7 sm:mb-9">
-              <p className="text-[13px] font-semibold tracking-wide text-[#A67E32] mb-1.5">
-                {t.steps.eyebrow}
-              </p>
-              <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1F2421] leading-snug">
-                {t.steps.title}
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-              {t.steps.items.map((step) => (
-                <article
-                  key={step.number}
-                  className="bg-[#FAF8F5] border border-[#EAE2D3] rounded-2xl p-5 flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-2.5">
-                    <span className="inline-block font-serif text-2xl font-semibold text-[#C59B4A] tabular-nums">
-                      {step.number}
-                    </span>
-                    <h3 className="text-base font-semibold text-[#1F2421] leading-snug">
-                      {step.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-[#5A605C]">
-                      {step.description}
-                    </p>
-                  </div>
-
-                  {step.tip && (
-                    <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F3EAD8]/55 border border-[#E4D5B7] text-[13px] leading-snug text-[#4E4637]">
-                      <Snowflake
-                        className="w-4 h-4 text-[#A67E32] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <span>{step.tip}</span>
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 6. Social Proof, Reviews & Kaspi Trust Guarantees */}
-        <section className="py-10 sm:py-14 bg-[#FAF8F5]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7 sm:mb-9">
-              <div>
-                <p className="text-[13px] font-semibold tracking-wide text-[#A67E32] mb-1.5">
-                  {t.reviews.eyebrow}
+          {/* 3. Live Texture & Fit Video-Fragments Section */}
+          <section className="py-11 sm:py-16 bg-white border-y border-[#EFE2DE]">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={REVEAL_TRANSITION}
+                className="max-w-2xl mb-7 sm:mb-10"
+              >
+                <p className="text-[13px] font-semibold tracking-wide text-[#9A722B] mb-1.5">
+                  {t.videoShowcase.eyebrow}
                 </p>
-                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1F2421] leading-snug">
-                  {t.reviews.title}
+                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1D1B1A] leading-snug mb-2.5">
+                  {t.videoShowcase.title}
                 </h2>
-              </div>
-
-              <div className="flex items-center gap-3 bg-white border border-[#EAE2D3] rounded-xl px-4 py-2.5 self-start sm:self-auto">
-                <span className="font-serif text-2xl font-semibold text-[#1F2421] tabular-nums leading-none">
-                  {t.reviews.ratingValue}
-                </span>
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-0.5 text-[#C59B4A]">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star
-                        key={i}
-                        className="w-3.5 h-3.5 fill-current"
-                        aria-hidden="true"
-                      />
-                    ))}
-                  </div>
-                  <p className="text-xs text-[#5A605C] tabular-nums">
-                    {t.reviews.ratingMeta}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-              {t.reviews.items.map((review) => (
-                <article
-                  key={review.id}
-                  className="bg-white border border-[#EAE2D3] rounded-2xl p-5 flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-0.5 text-[#C59B4A]">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <Star
-                            key={i}
-                            className="w-3.5 h-3.5 fill-current"
-                            aria-hidden="true"
-                          />
-                        ))}
-                      </div>
-                      <span className="text-xs text-[#5A605C]">
-                        {review.date}
-                      </span>
-                    </div>
-
-                    <p className="text-sm leading-relaxed text-[#1F2421]">
-                      «{review.text}»
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-[#F2ECE0] flex items-center justify-between gap-2 text-xs">
-                    <div className="font-medium text-[#1F2421]">
-                      <span>{review.author}</span>
-                      <span aria-hidden="true" className="mx-1.5 text-[#C59B4A]">
-                        ·
-                      </span>
-                      <span className="text-[#5A605C]">{review.city}</span>
-                    </div>
-                    <span className="text-[#8C6A28] font-medium">
-                      {t.reviews.verifiedLabel}
-                    </span>
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            {/* Kaspi Purchase Trust & Guarantees */}
-            <div className="mt-8 sm:mt-10 pt-8 sm:pt-10 border-t border-[#E6DCCB]">
-              <div className="max-w-2xl mb-5 sm:mb-6">
-                <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[#1F2421] leading-snug mb-1.5">
-                  {t.reviews.guaranteesTitle}
-                </h3>
-                <p className="text-sm leading-relaxed text-[#5A605C]">
-                  {t.reviews.guaranteesSubtitle}
+                <p className="text-[15px] leading-relaxed text-[#595250]">
+                  {t.videoShowcase.subtitle}
                 </p>
-              </div>
+              </motion.div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-                {t.reviews.guarantees.map((guarantee, idx) => {
-                  const Icon = GUARANTEE_ICONS[idx % GUARANTEE_ICONS.length];
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+                {t.videoShowcase.items.map((item, idx) => {
+                  const clipConfig =
+                    LANDING_CONFIG.VIDEO_CLIPS.find((c) => c.id === item.id) ??
+                    LANDING_CONFIG.VIDEO_CLIPS[idx];
                   return (
-                    <article
-                      key={guarantee.id}
-                      className="bg-white border border-[#EAE2D3] rounded-2xl p-4 sm:p-5 flex flex-col gap-2.5"
-                    >
-                      <div className="w-9 h-9 rounded-xl bg-[#F3EAD8] text-[#A67E32] flex items-center justify-center shrink-0">
-                        <Icon className="w-4 h-4" aria-hidden="true" />
-                      </div>
-                      <h4 className="text-[15px] font-semibold text-[#1F2421] leading-snug">
-                        {guarantee.title}
-                      </h4>
-                      <p className="text-[13px] leading-relaxed text-[#5A605C]">
-                        {guarantee.description}
-                      </p>
-                    </article>
+                    <VideoShowcaseCard
+                      key={item.id}
+                      clip={clipConfig}
+                      copy={item}
+                      liveLabel={t.videoShowcase.liveLabel}
+                      index={idx}
+                    />
                   );
                 })}
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* 7. FAQ Accordion */}
-        <section className="py-10 sm:py-14 bg-white border-y border-[#EAE2D3]">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6">
-            <div className="mb-7 sm:mb-8">
-              <p className="text-[13px] font-semibold tracking-wide text-[#A67E32] mb-1.5">
-                {t.faq.eyebrow}
-              </p>
-              <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1F2421] leading-snug">
-                {t.faq.title}
-              </h2>
-            </div>
+          {/* 3.5 Before & After Effect */}
+          <section className="py-11 sm:py-16 bg-[#FDF6F4]">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={REVEAL_TRANSITION}
+                className="max-w-2xl mb-7 sm:mb-10"
+              >
+                <p className="text-[13px] font-semibold tracking-wide text-[#9A722B] mb-1.5">
+                  {t.beforeAfter.eyebrow}
+                </p>
+                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1D1B1A] leading-snug mb-2.5">
+                  {t.beforeAfter.title}
+                </h2>
+                <p className="text-[15px] leading-relaxed text-[#595250]">
+                  {t.beforeAfter.subtitle}
+                </p>
+              </motion.div>
 
-            <div className="divide-y divide-[#EAE2D3] border-y border-[#EAE2D3]">
-              {t.faq.items.map((faq) => {
-                const isOpen = openFaqId === faq.id;
-                return (
-                  <div key={faq.id}>
-                    <button
-                      type="button"
-                      onClick={() => toggleFaq(faq.id)}
-                      aria-expanded={isOpen}
-                      className="w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C59B4A] rounded-sm"
-                    >
-                      <span className="text-[15px] sm:text-base font-semibold text-[#1F2421] leading-snug">
-                        {faq.question}
-                      </span>
-                      <ChevronDown
-                        className={`w-5 h-5 text-[#8C6A28] shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                          isOpen ? 'rotate-180' : ''
-                        }`}
-                        aria-hidden="true"
+              <div className="grid grid-cols-2 gap-3 sm:gap-6">
+                {/* Before Card */}
+                <motion.article
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={REVEAL_TRANSITION}
+                  className="bg-white border border-[#EFE2DE] rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col shadow-[0_10px_28px_-18px_rgba(29,27,26,0.1)]"
+                >
+                  <div className="aspect-[4/3] w-full bg-[#FDF8F6] relative overflow-hidden">
+                    {!beforeImgFailed ? (
+                      <img
+                        src={LANDING_CONFIG.BEFORE_IMAGE_URL}
+                        alt={t.beforeAfter.beforeLabel}
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        onError={() => setBeforeImgFailed(true)}
+                        className="w-full h-full object-cover"
                       />
-                    </button>
-                    {isOpen && (
-                      <div className="pb-4 pr-6 text-sm leading-relaxed text-[#5A605C]">
-                        {faq.answer}
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-[#F8EAE6] via-[#FFFDFB] to-[#F3E5D8] flex items-center justify-center p-4 text-center">
+                        <span className="font-serif text-base text-[#9A722B]">
+                          {t.beforeAfter.beforeLabel}
+                        </span>
                       </div>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* 8. Final Order Card CTA */}
-        <section className="py-10 sm:py-14 bg-[#FAF8F5]">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6">
-            <div className="bg-white border border-[#EAE2D3] rounded-3xl overflow-hidden shadow-[0_12px_32px_-16px_rgba(31,36,33,0.12)]">
-              <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
-                <div className="md:col-span-5 aspect-[3/4] max-h-[380px] md:max-h-none md:aspect-auto bg-white relative overflow-hidden flex items-center justify-center">
-                  {!heroImgFailed ? (
-                    <img
-                      src={LANDING_CONFIG.FINAL_CARD_IMAGE_URL}
-                      alt={productName}
-                      referrerPolicy="no-referrer"
-                      loading="lazy"
-                      onError={() => setHeroImgFailed(true)}
-                      className="w-full h-full object-contain md:object-cover object-center"
-                    />
-                  ) : (
-                    <div className="w-full h-full min-h-[220px] bg-gradient-to-br from-[#F3EAD8] via-[#FAF8F5] to-[#E6D4B1] flex items-center justify-center p-6 text-center">
-                      <span className="font-serif text-lg text-[#8C6A28]">
-                        {t.hero.imageFallbackLabel}
+                  <div className="p-3.5 sm:p-5 space-y-1.5 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-1">
+                      <h3 className="text-sm sm:text-base font-semibold text-[#1D1B1A]">
+                        {t.beforeAfter.beforeLabel}
+                      </h3>
+                      <span className="text-[11px] sm:text-xs text-[#595250] tabular-nums">
+                        {t.beforeAfter.beforeTime}
                       </span>
                     </div>
-                  )}
-                </div>
+                    <p className="text-xs sm:text-sm leading-relaxed text-[#595250]">
+                      {t.beforeAfter.beforeNote}
+                    </p>
+                  </div>
+                </motion.article>
 
-                <div className="md:col-span-7 p-5 sm:p-8 flex flex-col justify-between gap-5">
-                  <div className="space-y-2.5">
-                    <p className="text-[13px] font-semibold tracking-wide text-[#A67E32]">
-                      {t.finalCta.eyebrow}
+                {/* After Card */}
+                <motion.article
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{ ...REVEAL_TRANSITION, delay: 0.06 }}
+                  className="bg-white border border-[#E2C9B8] rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col shadow-[0_12px_32px_-16px_rgba(154,114,43,0.16)]"
+                >
+                  <div className="aspect-[4/3] w-full bg-[#FDF8F6] relative overflow-hidden">
+                    {!afterImgFailed ? (
+                      <img
+                        src={LANDING_CONFIG.AFTER_IMAGE_URL}
+                        alt={t.beforeAfter.afterLabel}
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        onError={() => setAfterImgFailed(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-[#F8EAE6] via-[#FFFDFB] to-[#F3E5D8] flex items-center justify-center p-4 text-center">
+                        <span className="font-serif text-base text-[#9A722B]">
+                          {t.beforeAfter.afterLabel}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3.5 sm:p-5 space-y-1.5 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-1">
+                      <h3 className="text-sm sm:text-base font-semibold text-[#1D1B1A]">
+                        {t.beforeAfter.afterLabel}
+                      </h3>
+                      <span className="text-[11px] sm:text-xs font-semibold text-[#9A722B] tabular-nums">
+                        {t.beforeAfter.afterTime}
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm leading-relaxed text-[#4E4745]">
+                      {t.beforeAfter.afterNote}
                     </p>
-                    <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-[#1F2421] leading-snug">
-                      {t.finalCta.title}
+                  </div>
+                </motion.article>
+              </div>
+
+              {/* 3-Metric Summary Strip */}
+              <div className="mt-4 sm:mt-5 bg-white border border-[#EFE2DE] rounded-2xl px-4 sm:px-6 py-4 grid grid-cols-3 gap-3 sm:gap-6 divide-x divide-[#F2E5E1]">
+                {t.beforeAfter.highlights.map((item) => (
+                  <div key={item.metric} className="pl-3 first:pl-0">
+                    <p className="font-serif text-xl sm:text-2xl font-semibold text-[#1D1B1A] tabular-nums leading-tight">
+                      {item.metric}
+                    </p>
+                    <p className="text-[11px] sm:text-xs text-[#595250] mt-0.5 leading-snug">
+                      {item.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <p className="mt-3 text-[11px] text-[#7A7270]">
+                {t.beforeAfter.disclaimer}
+              </p>
+            </div>
+          </section>
+
+          {/* 4. Real-Life Scenarios: When HOUMAI Patches Help Most */}
+          <section className="py-11 sm:py-16 bg-white border-y border-[#EFE2DE]">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={REVEAL_TRANSITION}
+                className="max-w-2xl mb-7 sm:mb-10"
+              >
+                <p className="text-[13px] font-semibold tracking-wide text-[#9A722B] mb-1.5">
+                  {t.scenarios.eyebrow}
+                </p>
+                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1D1B1A] leading-snug mb-2.5">
+                  {t.scenarios.title}
+                </h2>
+                <p className="text-[15px] leading-relaxed text-[#595250]">
+                  {t.scenarios.subtitle}
+                </p>
+              </motion.div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+                {t.scenarios.items.map((item, idx) => {
+                  const Icon = SCENARIO_ICONS[idx % SCENARIO_ICONS.length];
+                  return (
+                    <motion.article
+                      key={item.id}
+                      initial={{ opacity: 0, y: 18 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.15 }}
+                      transition={{ ...REVEAL_TRANSITION, delay: idx * 0.05 }}
+                      className="bg-[#FDF8F6] border border-[#EFE2DE] rounded-2xl p-5 flex flex-col gap-3"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F8EAE6] to-[#F3E5D8] text-[#9A722B] flex items-center justify-center shrink-0">
+                        <Icon className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <h3 className="text-base font-semibold text-[#1D1B1A] leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-[#595250]">
+                        {item.description}
+                      </p>
+                    </motion.article>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 5. How to Use (3 Simple Steps) */}
+          <section className="py-11 sm:py-16 bg-[#FDF6F4]">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={REVEAL_TRANSITION}
+                className="max-w-2xl mb-7 sm:mb-10"
+              >
+                <p className="text-[13px] font-semibold tracking-wide text-[#9A722B] mb-1.5">
+                  {t.steps.eyebrow}
+                </p>
+                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1D1B1A] leading-snug mb-2">
+                  {t.steps.title}
+                </h2>
+                <p className="text-[15px] leading-relaxed text-[#595250]">
+                  {t.steps.subtitle}
+                </p>
+              </motion.div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                {t.steps.items.map((step, idx) => (
+                  <motion.article
+                    key={step.number}
+                    initial={{ opacity: 0, y: 18 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.15 }}
+                    transition={{ ...REVEAL_TRANSITION, delay: idx * 0.06 }}
+                    className="bg-white border border-[#EFE2DE] rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-[0_8px_24px_-16px_rgba(29,27,26,0.08)]"
+                  >
+                    <div className="space-y-2.5">
+                      <span className="inline-block font-serif text-2xl font-semibold text-[#C59B4A] tabular-nums">
+                        {step.number}
+                      </span>
+                      <h3 className="text-base font-semibold text-[#1D1B1A] leading-snug">
+                        {step.title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-[#595250]">
+                        {step.description}
+                      </p>
+                    </div>
+
+                    {step.tip && (
+                      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FDF8F6] text-[13px] leading-snug text-[#4E4745]">
+                        <Snowflake
+                          className="w-4 h-4 text-[#9A722B] shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <span>{step.tip}</span>
+                      </div>
+                    )}
+                  </motion.article>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 6. Product Passport & Specifications */}
+          <section className="py-11 sm:py-16 bg-white border-y border-[#EFE2DE]">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={REVEAL_TRANSITION}
+                  className="lg:col-span-5 flex flex-col justify-between gap-5"
+                >
+                  <div>
+                    <p className="text-[13px] font-semibold tracking-wide text-[#9A722B] mb-1.5">
+                      {t.passport.eyebrow}
+                    </p>
+                    <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1D1B1A] leading-snug mb-2.5">
+                      {t.passport.title}
                     </h2>
-                    <p className="text-sm font-medium text-[#1F2421]">
-                      {t.finalCta.productName}
-                    </p>
-                    <p className="text-xs text-[#5A605C]">
-                      {t.finalCta.packageNote}
+                    <p className="text-[15px] leading-relaxed text-[#595250]">
+                      {t.passport.subtitle}
                     </p>
                   </div>
 
-                  <div className="space-y-3.5 pt-3 border-t border-[#EAE2D3]">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <span className="text-[28px] font-bold text-[#1F2421] tabular-nums leading-none">
-                        {LANDING_CONFIG.PRICE_KZT}
+                  <div className="rounded-3xl overflow-hidden border border-[#EFE2DE] bg-white flex flex-col flex-1 shadow-[0_12px_32px_-18px_rgba(29,27,26,0.1)]">
+                    <div className="aspect-[4/3] lg:flex-1 w-full relative overflow-hidden bg-white">
+                      {!textureImgFailed ? (
+                        <img
+                          src={LANDING_CONFIG.TEXTURE_IMAGE_URL}
+                          alt={t.passport.imageCaption}
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          onError={() => setTextureImgFailed(true)}
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <div className="w-full h-full min-h-[220px] bg-gradient-to-br from-[#F8EAE6] via-[#FFFDFB] to-[#F3E5D8] flex items-center justify-center p-6 text-center">
+                          <span className="font-serif text-lg text-[#9A722B]">
+                            {t.passport.imageCaption}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="px-4 py-3 bg-[#FDF8F6] border-t border-[#EFE2DE] text-[13px] text-[#595250]">
+                      {t.passport.imageCaption}
+                    </div>
+                  </div>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ ...REVEAL_TRANSITION, delay: 0.06 }}
+                  className="lg:col-span-7 bg-white border border-[#EFE2DE] rounded-3xl px-5 sm:px-7 py-2 divide-y divide-[#F2E5E1] flex flex-col justify-center shadow-[0_12px_32px_-18px_rgba(29,27,26,0.08)]"
+                >
+                  {t.passport.specs.map((spec) => (
+                    <div
+                      key={spec.id}
+                      className="py-4 sm:py-5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1.5 sm:gap-6"
+                    >
+                      <span className="text-xs sm:text-[13px] font-semibold text-[#9A722B] shrink-0 sm:w-44">
+                        {spec.label}
                       </span>
-                      <span className="text-[13px] font-semibold text-[#A67E32]">
-                        {t.finalCta.priceMeta}
+                      <span className="text-sm sm:text-[15px] font-medium text-[#1D1B1A] leading-relaxed sm:text-right">
+                        {spec.value}
                       </span>
                     </div>
+                  ))}
+                </motion.div>
+              </div>
+            </div>
+          </section>
 
-                    <KaspiButton label={t.finalCta.ctaText} variant="primary" />
+          {/* 7. Customer Reviews (TopMarket8 on Kaspi.kz) */}
+          <section className="py-11 sm:py-16 bg-[#FDF6F4] border-t border-[#EFE2DE]">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7 sm:mb-10">
+                <div>
+                  <p className="text-[13px] font-semibold tracking-wide text-[#9A722B] mb-1.5">
+                    {t.reviews.eyebrow}
+                  </p>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1D1B1A] leading-snug">
+                    {t.reviews.title}
+                  </h2>
+                </div>
 
-                    <div className="space-y-2 pt-0.5 text-center">
-                      <p className="text-[12.5px] leading-relaxed text-[#4E5450]">
-                        {renderSellerHint(t.finalCta.sellerHint, LANDING_CONFIG.BRAND_NAME)}
-                      </p>
-
-                      <div className="flex items-center justify-center gap-1.5 text-xs text-[#5A605C]">
-                        <ShieldCheck
-                          className="w-4 h-4 text-[#A67E32] shrink-0"
+                <div className="flex items-center gap-3 bg-white border border-[#EFE2DE] rounded-2xl px-4 py-2.5 self-start sm:self-auto shadow-2xs">
+                  <span className="font-serif text-2xl font-semibold text-[#1D1B1A] tabular-nums leading-none">
+                    {t.reviews.ratingValue}
+                  </span>
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-0.5 text-[#C59B4A]">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className="w-3.5 h-3.5 fill-current"
                           aria-hidden="true"
                         />
-                        <span>{t.finalCta.guaranteeNote}</span>
+                      ))}
+                    </div>
+                    <p className="text-xs text-[#595250] tabular-nums">
+                      {t.reviews.ratingMeta}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                {t.reviews.items.map((review, idx) => (
+                  <motion.article
+                    key={review.id}
+                    initial={{ opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.15 }}
+                    transition={{ ...REVEAL_TRANSITION, delay: idx * 0.05 }}
+                    className="bg-white border border-[#EFE2DE] rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-[0_8px_24px_-16px_rgba(29,27,26,0.08)]"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-0.5 text-[#C59B4A]">
+                          {Array.from({ length: 5 }).map((_, i) => (
+                            <Star
+                              key={i}
+                              className="w-3.5 h-3.5 fill-current"
+                              aria-hidden="true"
+                            />
+                          ))}
+                        </div>
+                        <span className="text-xs text-[#595250]">
+                          {review.date}
+                        </span>
+                      </div>
+
+                      <p className="text-sm leading-relaxed text-[#1D1B1A]">
+                        «{review.text}»
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t border-[#F5EAE6] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="font-medium text-[#1D1B1A]">
+                        <span>{review.author}</span>
+                        <span
+                          aria-hidden="true"
+                          className="mx-1.5 text-[#C59B4A]"
+                        >
+                          ·
+                        </span>
+                        <span className="text-[#595250]">{review.city}</span>
+                      </div>
+                      <span className="text-[#9A722B] font-medium">
+                        {t.reviews.verifiedLabel}
+                      </span>
+                    </div>
+                  </motion.article>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 8. FAQ Accordion */}
+          <section className="py-11 sm:py-16 bg-white border-y border-[#EFE2DE]">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6">
+              <div className="mb-7 sm:mb-8">
+                <p className="text-[13px] font-semibold tracking-wide text-[#9A722B] mb-1.5">
+                  {t.faq.eyebrow}
+                </p>
+                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1D1B1A] leading-snug">
+                  {t.faq.title}
+                </h2>
+              </div>
+
+              <div className="divide-y divide-[#EFE2DE] border-y border-[#EFE2DE]">
+                {t.faq.items.map((faq) => {
+                  const isOpen = openFaqId === faq.id;
+                  return (
+                    <div key={faq.id}>
+                      <button
+                        type="button"
+                        onClick={() => toggleFaq(faq.id)}
+                        aria-expanded={isOpen}
+                        className="w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C59B4A] rounded-sm"
+                      >
+                        <span className="text-[15px] sm:text-base font-semibold text-[#1D1B1A] leading-snug">
+                          {faq.question}
+                        </span>
+                        <ChevronDown
+                          className={`w-5 h-5 text-[#9A722B] shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      {isOpen && (
+                        <div className="pb-4 pr-6 text-sm leading-relaxed text-[#595250]">
+                          {faq.answer}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 9. Final Purchase Card CTA */}
+          <section className="py-11 sm:py-16 bg-gradient-to-b from-[#FFFDFB] to-[#FDF6F4]">
+            <div className="max-w-4xl mx-auto px-4 sm:px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={REVEAL_TRANSITION}
+                className="bg-white border border-[#EFE2DE] rounded-3xl overflow-hidden shadow-[0_18px_46px_-22px_rgba(29,27,26,0.16)]"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
+                  <div className="md:col-span-5 aspect-[3/4] max-h-[380px] md:max-h-none md:aspect-auto bg-[#FDF8F6] relative overflow-hidden flex items-center justify-center">
+                    {!finalImgFailed ? (
+                      <img
+                        src={LANDING_CONFIG.FINAL_CARD_IMAGE_URL}
+                        alt={productName}
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        onError={() => setFinalImgFailed(true)}
+                        className="w-full h-full object-contain md:object-cover object-center"
+                      />
+                    ) : (
+                      <div className="w-full h-full min-h-[240px] bg-gradient-to-br from-[#F8EAE6] via-[#FFFDFB] to-[#F3E5D8] flex items-center justify-center p-6 text-center">
+                        <span className="font-serif text-lg text-[#9A722B]">
+                          {t.hero.imageFallbackLabel}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="md:col-span-7 p-5 sm:p-8 flex flex-col justify-between gap-5">
+                    <div className="space-y-2.5">
+                      <p className="text-[13px] font-semibold tracking-wide text-[#9A722B]">
+                        {t.finalCta.eyebrow}
+                      </p>
+                      <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-[#1D1B1A] leading-snug">
+                        {t.finalCta.title}
+                      </h2>
+                      <p className="text-sm font-medium text-[#1D1B1A]">
+                        {t.finalCta.productName}
+                      </p>
+                      <p className="text-xs text-[#595250]">
+                        {t.finalCta.packageNote}
+                      </p>
+                    </div>
+
+                    <div className="space-y-3.5 pt-3 border-t border-[#EFE2DE]">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <span className="text-[28px] font-bold text-[#1D1B1A] tabular-nums leading-none">
+                          {LANDING_CONFIG.PRICE_KZT}
+                        </span>
+                        <span className="text-[13px] font-semibold text-[#9A722B]">
+                          {t.finalCta.priceMeta}
+                        </span>
+                      </div>
+
+                      <KaspiButton
+                        label={t.finalCta.ctaText}
+                        lang={lang}
+                        variant="primary"
+                      />
+
+                      <div className="space-y-2 pt-0.5 text-center">
+                        <p className="text-[12.5px] leading-relaxed text-[#595250]">
+                          {renderSellerHint(
+                            t.finalCta.sellerHint,
+                            LANDING_CONFIG.BRAND_NAME
+                          )}
+                        </p>
+
+                        <div className="flex items-center justify-center gap-1.5 text-xs text-[#595250]">
+                          <ShieldCheck
+                            className="w-4 h-4 text-[#9A722B] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{t.finalCta.guaranteeNote}</span>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             </div>
-          </div>
-        </section>
-      </main>
+          </section>
+        </main>
 
-      {/* Footer with bottom clearance for mobile sticky bar */}
-      <footer className="border-t border-[#EAE2D3] bg-[#FAF8F5] pt-7 pb-24 md:pb-9">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5A605C]">
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
-            <span className="font-semibold text-[#1F2421]">{t.footer.copyright}</span>
-            <span aria-hidden="true">·</span>
-            <span>{t.footer.note}</span>
-          </div>
+        {/* 10. Footer with Instagram, TopMarket8 Kaspi link (rel="noopener") & Disclaimer */}
+        <footer className="border-t border-[#EFE2DE] bg-[#FFFDFB] pt-8 pb-24 md:pb-10">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#595250]">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-2">
+                <span className="font-semibold text-[#1D1B1A]">
+                  {t.footer.copyright}
+                </span>
+                <span aria-hidden="true" className="text-[#D4A69E]">
+                  ·
+                </span>
+                <a
+                  href={kaspiStoreFooterHref}
+                  target="_blank"
+                  rel="noopener"
+                  onClick={() => trackMetaInitiateCheckout()}
+                  className="inline-flex items-center gap-1 font-medium text-[#1D1B1A] hover:text-[#F14635] underline decoration-[#E0CDC7] underline-offset-4 transition-colors"
+                >
+                  <span>{t.footer.kaspiStoreLink}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </a>
+              </div>
 
-          <a
-            href={LANDING_CONFIG.INSTAGRAM_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`${t.footer.instagramPrompt} ${t.footer.instagramHandle}`}
-            className="inline-flex items-center gap-2.5 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-[#D8C7A4] hover:border-[#A67E32] hover:bg-[#FBF6EB] text-[#1F2421] shadow-2xs transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A67E32]"
-          >
-            <Instagram className="w-4 h-4 text-[#A67E32] shrink-0" aria-hidden="true" />
-            <span className="text-[#5A605C] font-normal">{t.footer.instagramPrompt}:</span>
-            <span className="font-semibold text-[#1F2421]">{t.footer.instagramHandle}</span>
-          </a>
+              <a
+                href={LANDING_CONFIG.INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener"
+                aria-label={`${t.footer.instagramPrompt} ${t.footer.instagramHandle}`}
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-[#E7CFC8] hover:border-[#9A722B] hover:bg-[#FDF6F4] text-[#1D1B1A] shadow-2xs transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9A722B]"
+              >
+                <Instagram
+                  className="w-4 h-4 text-[#9A722B] shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="text-[#595250] font-normal">
+                  {t.footer.instagramPrompt}
+                </span>
+                <span className="font-semibold text-[#1D1B1A]">
+                  {t.footer.instagramHandle}
+                </span>
+              </a>
+            </div>
+
+            <p className="text-[11px] leading-relaxed text-[#7A7270] text-center sm:text-left border-t border-[#F4EAE6] pt-4">
+              {t.footer.disclaimer}
+            </p>
+          </div>
+        </footer>
+
+        {/* Mobile Sticky Bottom CTA Bar (compact <= 62px, appears below Hero CTA) */}
+        <div
+          aria-hidden={!showStickyBar}
+          className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FFFDFB]/95 backdrop-blur-md border-t border-[#EFE2DE] px-3.5 py-2 shadow-[0_-10px_28px_-14px_rgba(29,27,26,0.18)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            showStickyBar
+              ? 'translate-y-0 opacity-100'
+              : 'translate-y-full opacity-0 pointer-events-none'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3 max-w-md mx-auto">
+            <div className="min-w-0">
+              <p className="text-[18px] font-bold text-[#1D1B1A] tabular-nums leading-tight">
+                {LANDING_CONFIG.PRICE_KZT}
+              </p>
+              <p className="text-xs text-[#595250] truncate">
+                {t.stickyBar.meta}
+              </p>
+            </div>
+
+            <KaspiButton
+              label={t.stickyBar.ctaText}
+              lang={lang}
+              variant="sticky"
+            />
+          </div>
         </div>
-      </footer>
 
-      {/* Mobile Sticky Bottom CTA Bar (compact ~60px, appears below Hero CTA) */}
-      <div
-        aria-hidden={!showStickyBar}
-        className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#EAE2D3] px-3.5 py-2 shadow-[0_-8px_24px_-12px_rgba(31,36,33,0.16)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          showStickyBar
-            ? 'translate-y-0 opacity-100'
-            : 'translate-y-full opacity-0 pointer-events-none'
-        }`}
-      >
-        <div className="flex items-center justify-between gap-3 max-w-md mx-auto">
-          <div className="min-w-0">
-            <p className="text-[18px] font-bold text-[#1F2421] tabular-nums leading-tight">
+        {/* Desktop Floating Corner Dock */}
+        <div
+          aria-hidden={!showStickyBar}
+          className={`hidden md:flex fixed bottom-5 right-5 z-40 items-center gap-4 bg-[#FFFDFB]/95 backdrop-blur-md border border-[#E7CFC8] rounded-2xl px-4 py-2.5 shadow-[0_14px_32px_-12px_rgba(29,27,26,0.18)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            showStickyBar
+              ? 'translate-y-0 opacity-100'
+              : 'translate-y-4 opacity-0 pointer-events-none'
+          }`}
+        >
+          <div className="leading-tight">
+            <p className="text-base font-bold text-[#1D1B1A] tabular-nums">
               {LANDING_CONFIG.PRICE_KZT}
             </p>
-            <p className="text-xs text-[#5A605C] truncate">
-              {t.stickyBar.meta}
-            </p>
+            <p className="text-xs text-[#595250] mt-0.5">{t.stickyBar.meta}</p>
           </div>
 
-          <KaspiButton label={t.stickyBar.ctaText} variant="sticky" />
+          <KaspiButton
+            label={t.stickyBar.ctaText}
+            lang={lang}
+            variant="sticky"
+          />
         </div>
       </div>
-
-      {/* Desktop Floating Corner Dock (unobtrusive, always nearby below Hero) */}
-      <div
-        aria-hidden={!showStickyBar}
-        className={`hidden md:flex fixed bottom-5 right-5 z-40 items-center gap-4 bg-white/95 backdrop-blur-md border border-[#E2D6BE] rounded-2xl px-4 py-2.5 shadow-[0_12px_28px_-10px_rgba(31,36,33,0.18)] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          showStickyBar
-            ? 'translate-y-0 opacity-100'
-            : 'translate-y-4 opacity-0 pointer-events-none'
-        }`}
-      >
-        <div className="leading-tight">
-          <p className="text-base font-bold text-[#1F2421] tabular-nums">
-            {LANDING_CONFIG.PRICE_KZT}
-          </p>
-          <p className="text-xs text-[#5A605C] mt-0.5">{t.stickyBar.meta}</p>
-        </div>
-
-        <KaspiButton label={t.stickyBar.ctaText} variant="sticky" />
-      </div>
-    </div>
+    </MotionConfig>
   );
 }
 
-interface ProductHeroVisualProps {
+interface HeroProductShowcaseProps {
   src: string;
   alt: string;
   failed: boolean;
   onError: () => void;
   fallbackLabel: string;
+  highlights: [string, string, string];
   caption: string;
   subcaption: string;
   fillHeight?: boolean;
 }
 
-function ProductHeroVisual({
+function HeroProductShowcase({
   src,
   alt,
   failed,
   onError,
   fallbackLabel,
+  highlights,
   caption,
   subcaption,
   fillHeight = false,
-}: ProductHeroVisualProps) {
+}: HeroProductShowcaseProps) {
   return (
     <div
-      className={`w-full rounded-2xl overflow-hidden border border-[#EAE2D3] bg-white flex flex-col ${
+      className={`w-full rounded-3xl overflow-hidden border border-[#EFE2DE] bg-white flex flex-col shadow-[0_20px_50px_-24px_rgba(154,114,43,0.18)] ${
         fillHeight ? 'h-full' : ''
       }`}
     >
       <div
-        className={`relative w-full overflow-hidden bg-white ${
-          fillHeight ? 'flex-1 min-h-[360px] max-h-[540px]' : 'aspect-[3/4] max-h-[430px]'
+        className={`relative w-full overflow-hidden bg-gradient-to-b from-[#FDF8F6] to-white ${
+          fillHeight
+            ? 'flex-1 min-h-[380px] max-h-[550px]'
+            : 'aspect-[4/5] max-h-[450px]'
         }`}
       >
         {!failed ? (
@@ -934,18 +1043,144 @@ function ProductHeroVisual({
             className="w-full h-full object-contain"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-[#F3EAD8] via-[#FAF8F5] to-[#E6D4B1] flex flex-col items-center justify-center p-8 text-center">
-            <span className="font-serif text-xl font-semibold text-[#8C6A28]">
+          <div className="w-full h-full bg-gradient-to-br from-[#F8EAE6] via-[#FFFDFB] to-[#F3E5D8] flex flex-col items-center justify-center p-8 text-center">
+            <span className="font-serif text-xl font-semibold text-[#9A722B]">
               {fallbackLabel}
             </span>
           </div>
         )}
+
+        {/* Measured subtle contrast scrim at bottom for readable floating advantage plaques */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/35 via-black/10 to-transparent"
+        />
+
+        {/* Gentle live-floating benefit plaques */}
+        <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+          {highlights.map((label, idx) => (
+            <motion.span
+              key={label}
+              animate={{ y: [0, idx % 2 === 0 ? -3 : -2, 0] }}
+              transition={{
+                duration: 3.4 + idx * 0.6,
+                repeat: Infinity,
+                ease: 'easeInOut',
+              }}
+              className="px-2.5 sm:px-3 py-1.5 rounded-full bg-white/92 backdrop-blur-md border border-[#EFE2DE] text-[11px] sm:text-xs font-semibold text-[#1D1B1A] shadow-sm whitespace-nowrap shrink-0"
+            >
+              {label}
+            </motion.span>
+          ))}
+        </div>
       </div>
 
-      <div className="px-4 py-3 bg-white border-t border-[#EAE2D3] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-        <span className="font-semibold text-[#1F2421]">{caption}</span>
-        <span className="text-[#5A605C]">{subcaption}</span>
+      <div className="px-4 py-3 bg-white border-t border-[#EFE2DE] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+        <span className="font-semibold text-[#1D1B1A]">{caption}</span>
+        <span className="text-[#595250]">{subcaption}</span>
       </div>
     </div>
+  );
+}
+
+interface VideoShowcaseCardProps {
+  clip: VideoClipConfig;
+  copy: VideoSlotCopy;
+  liveLabel: string;
+  index: number;
+}
+
+function VideoShowcaseCard({
+  clip,
+  copy,
+  liveLabel,
+  index,
+}: VideoShowcaseCardProps) {
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
+  const hasRealVideo = Boolean(clip.videoUrl) && !videoFailed;
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ ...REVEAL_TRANSITION, delay: index * 0.06 }}
+      className="bg-[#FDF8F6] border border-[#EFE2DE] rounded-3xl overflow-hidden flex flex-col shadow-[0_10px_30px_-18px_rgba(29,27,26,0.1)]"
+    >
+      <div className="relative aspect-[4/5] w-full overflow-hidden bg-white">
+        {hasRealVideo ? (
+          <video
+            src={clip.videoUrl}
+            poster={clip.posterUrl}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            onError={() => setVideoFailed(true)}
+            className="w-full h-full object-cover"
+          />
+        ) : !posterFailed ? (
+          <motion.img
+            src={clip.posterUrl}
+            alt={copy.title}
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            onError={() => setPosterFailed(true)}
+            animate={{ scale: [1, 1.045, 1] }}
+            transition={{
+              duration: 7 + index * 1.2,
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-[#F8EAE6] via-[#FFFDFB] to-[#F3E5D8] flex items-center justify-center p-6 text-center">
+            <span className="font-serif text-base text-[#9A722B]">
+              {copy.title}
+            </span>
+          </div>
+        )}
+
+        {/* Glossy dewy sheen pass over the frame */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/25 to-transparent dewy-sheen"
+        />
+
+        {/* Measured bottom scrim for clear duration & fragment meta */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/65 via-black/25 to-transparent"
+        />
+
+        <div className="absolute inset-x-3.5 bottom-3 flex items-center justify-between gap-2 text-xs text-white">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
+            <span>{liveLabel}</span>
+          </span>
+          <span className="tabular-nums font-semibold text-white/95">
+            {copy.durationHint}
+          </span>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-5 space-y-2 flex-1 flex flex-col justify-between bg-white border-t border-[#EFE2DE]">
+        <div className="space-y-1.5">
+          <h3 className="text-base font-semibold text-[#1D1B1A] leading-snug">
+            {copy.title}
+          </h3>
+          <p className="text-sm leading-relaxed text-[#595250]">
+            {copy.caption}
+          </p>
+        </div>
+
+        <p className="pt-2.5 border-t border-[#F5EAE6] text-xs leading-relaxed text-[#9A722B] font-medium">
+          {copy.practicalBenefit}
+        </p>
+      </div>
+    </motion.article>
   );
 }

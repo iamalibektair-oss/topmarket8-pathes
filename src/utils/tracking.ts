@@ -1,6 +1,6 @@
 import { LANDING_CONFIG } from '../config/landingConfig';
 
-const STORAGE_KEY = 'topmarket8_utm_tracking_params';
+const TRACKING_STORAGE_KEY = 'topmarket8_utm_tracking_params';
 
 export type TrackingParams = Partial<
   Record<(typeof LANDING_CONFIG.TRACKING_KEYS)[number], string>
@@ -16,24 +16,33 @@ declare global {
   }
 }
 
+function readStoredParams(): TrackingParams {
+  if (typeof window === 'undefined') {
+    return {};
+  }
+
+  try {
+    const fromLocal = window.localStorage.getItem(TRACKING_STORAGE_KEY);
+    if (fromLocal) {
+      return JSON.parse(fromLocal) as TrackingParams;
+    }
+    const fromSession = window.sessionStorage.getItem(TRACKING_STORAGE_KEY);
+    return fromSession ? (JSON.parse(fromSession) as TrackingParams) : {};
+  } catch {
+    return {};
+  }
+}
+
 /**
- * Captures UTM parameters and fbclid from the current URL into sessionStorage
- * so attribution survives language toggles or page interactions.
+ * Captures fbclid and UTM parameters from the current URL into localStorage
+ * so attribution persists across language changes and page reloads.
  */
 export function captureTrackingParams(): TrackingParams {
   if (typeof window === 'undefined') {
     return {};
   }
 
-  let stored: TrackingParams = {};
-  try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      stored = JSON.parse(raw) as TrackingParams;
-    }
-  } catch {
-    stored = {};
-  }
+  const stored = readStoredParams();
 
   try {
     const searchParams = new URLSearchParams(window.location.search);
@@ -48,59 +57,65 @@ export function captureTrackingParams(): TrackingParams {
     }
 
     if (updated) {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      window.localStorage.setItem(TRACKING_STORAGE_KEY, JSON.stringify(stored));
     }
   } catch {
-    // Ignore storage/URL access errors in restricted webviews
+    // Ignore storage/URL errors in restricted webviews
   }
 
   return stored;
 }
 
-export function getStoredTrackingParams(): TrackingParams {
-  if (typeof window === 'undefined') {
-    return {};
-  }
+export function getEffectiveTrackingParams(): TrackingParams {
+  const merged = readStoredParams();
 
-  try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as TrackingParams) : {};
-  } catch {
-    return {};
-  }
-}
-
-/**
- * Appends saved UTM/fbclid parameters safely onto the Kaspi Mobzio URL
- * without breaking existing query strings or deep link structure.
- */
-export function buildKaspiUrl(): string {
-  const baseUrl = LANDING_CONFIG.KASPI_MOBZIO_URL;
-  const params = getStoredTrackingParams();
-  const entries = Object.entries(params).filter(
-    (entry): entry is [string, string] => Boolean(entry[1])
-  );
-
-  if (entries.length === 0) {
-    return baseUrl;
-  }
-
-  try {
-    const url = new URL(baseUrl);
-    for (const [key, value] of entries) {
-      if (!url.searchParams.has(key)) {
-        url.searchParams.set(key, value);
+  if (typeof window !== 'undefined') {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      for (const key of LANDING_CONFIG.TRACKING_KEYS) {
+        const value = searchParams.get(key);
+        if (value && value.trim().length > 0) {
+          merged[key] = value.trim();
+        }
       }
+    } catch {
+      // Ignore URL access issues
     }
-    return url.toString();
-  } catch {
-    return baseUrl;
   }
+
+  return merged;
 }
 
 /**
- * Fires Meta Pixel InitiateCheckout event safely without price values
- * before redirecting to the Mobzio Kaspi deep link.
+ * Builds the Mobzio Kaspi deep link via URL:
+ * - Transfers fbclid, utm_source, utm_medium, utm_campaign, utm_content, utm_term from URL or localStorage
+ * - Automatically sets utm_source=landing and utm_medium=site when utm_source is empty
+ * - Appends current active language (lang=ru or lang=kz)
+ */
+export function buildKaspiUrl(lang: 'ru' | 'kz'): string {
+  const url = new URL(LANDING_CONFIG.KASPI_MOBZIO_URL);
+  const tracking = getEffectiveTrackingParams();
+
+  for (const key of LANDING_CONFIG.TRACKING_KEYS) {
+    const value = tracking[key];
+    if (value && value.trim().length > 0) {
+      url.searchParams.set(key, value.trim());
+    }
+  }
+
+  const currentSource = url.searchParams.get('utm_source');
+  if (!currentSource || currentSource.trim().length === 0) {
+    url.searchParams.set('utm_source', 'landing');
+    url.searchParams.set('utm_medium', 'site');
+  }
+
+  url.searchParams.set('lang', lang);
+
+  return url.toString();
+}
+
+/**
+ * Fires Meta Pixel InitiateCheckout event safely before navigating to Kaspi.kz.
  */
 export function trackMetaInitiateCheckout(): void {
   if (typeof window === 'undefined') {
@@ -108,8 +123,8 @@ export function trackMetaInitiateCheckout(): void {
   }
 
   try {
-    if (typeof window.fbq === 'function') {
-      const tracking = getStoredTrackingParams();
+    if (typeof window.fbq !== 'undefined') {
+      const tracking = getEffectiveTrackingParams();
       window.fbq('track', 'InitiateCheckout', {
         content_name: LANDING_CONFIG.CONTENT_NAME,
         content_category: 'Skincare',
@@ -119,6 +134,6 @@ export function trackMetaInitiateCheckout(): void {
       });
     }
   } catch {
-    // Never block checkout redirect if Meta Pixel is blocked by adblockers
+    // Never block checkout navigation if pixel is blocked
   }
 }
