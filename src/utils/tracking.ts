@@ -215,8 +215,4 @@ export function trackMetaInitiateCheckout(): void {
   } catch {
     // Never block checkout navigation if pixel is blocked
   }
-}
-  } catch {
-    // Never block checkout navigation if pixel is blocked
   }
-}
