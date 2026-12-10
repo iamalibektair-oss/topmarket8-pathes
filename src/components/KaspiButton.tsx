@@ -1,6 +1,10 @@
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
-import { buildKaspiUrl, trackMetaInitiateCheckout } from '../utils/tracking';
+import {
+  buildKaspiUrl,
+  trackHubEvent,
+  trackMetaInitiateCheckout,
+} from '../utils/tracking';
 
 interface KaspiButtonProps {
   label: string;
@@ -26,12 +30,17 @@ export function KaspiButton({
       'min-h-[44px] px-4 sm:px-5 py-2.5 text-sm font-semibold rounded-xl gap-2 shadow-[0_8px_20px_-8px_rgba(241,70,53,0.45)]',
   }[variant];
 
+  const handleClick = () => {
+    trackMetaInitiateCheckout();
+    trackHubEvent('kaspi_click', { product: 'patches', lang, href });
+  };
+
   return (
     <motion.a
       href={href}
       target="_blank"
       rel="noopener"
-      onClick={() => trackMetaInitiateCheckout()}
+      onClick={handleClick}
       whileHover={{ y: -1.5 }}
       whileTap={{ scale: 0.985 }}
       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
