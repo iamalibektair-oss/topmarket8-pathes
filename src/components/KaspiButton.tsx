@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import {
@@ -19,7 +20,8 @@ export function KaspiButton({
   variant = 'primary',
   className = '',
 }: KaspiButtonProps) {
-  const href = buildKaspiUrl(lang);
+  const locale = lang === 'kz' ? 'kk' : 'ru';
+  const initialHref = buildKaspiUrl(locale);
 
   const variantClasses = {
     primary:
@@ -30,14 +32,21 @@ export function KaspiButton({
       'min-h-[44px] px-4 sm:px-5 py-2.5 text-sm font-semibold rounded-xl gap-2 shadow-[0_8px_20px_-8px_rgba(241,70,53,0.45)]',
   }[variant];
 
-  const handleClick = () => {
-    trackMetaInitiateCheckout();
-    trackHubEvent('kaspi_click', { product: 'patches', lang, href });
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    const freshHref = buildKaspiUrl(locale);
+    event.currentTarget.href = freshHref;
+
+    trackMetaInitiateCheckout(locale);
+    trackHubEvent('kaspi_click', {
+      product: 'patches',
+      lang,
+      href: freshHref,
+    });
   };
 
   return (
     <motion.a
-      href={href}
+      href={initialHref}
       target="_blank"
       rel="noopener"
       onClick={handleClick}
