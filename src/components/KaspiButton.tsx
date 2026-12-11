@@ -36,7 +36,7 @@ export function KaspiButton({
     const freshHref = buildKaspiUrl(locale);
     event.currentTarget.href = freshHref;
 
-    trackMetaInitiateCheckout(locale);
+    trackMetaInitiateCheckout(locale, 'patches');
     trackHubEvent('kaspi_click', {
       product: 'patches',
       lang,
