@@ -1,7 +1,9 @@
 import type { MouseEvent } from 'react';
-import { KASPI_URL, Locale } from '../data/content';
 
-export const MOBZIO_URL = KASPI_URL;
+export type Locale = 'ru' | 'kk';
+
+const DEFAULT_KASPI_URL = 'https://ks86lywq.mobz.market/iy03q';
+export const MOBZIO_URL = DEFAULT_KASPI_URL;
 const HUB_EVENTS_URL = 'https://topmarket8-tracking-hub.pages.dev/api/events';
 
 const FBCLID_STORAGE_KEY = 'topmarket8_fbclid';
@@ -98,7 +100,6 @@ function getFbclidFromFbcCookie(): string | null {
   const fbc = getCookie('_fbc');
   if (!fbc) return null;
 
-  // Формат _fbc в Meta: fb.1.<timestamp>.<fbclid>
   const parts = fbc.split('.');
   const fbclidPart = parts.slice(3).join('.').trim();
   return fbclidPart || null;
@@ -147,7 +148,6 @@ export function getStoredFbp(): string | null {
     return stored;
   }
 
-  // Стандартный формат Meta: fb.1.<timestamp_ms>.<random>
   const rand = Math.floor(1000000000 + Math.random() * 9000000000);
   const generated = `fb.1.${Date.now()}.${rand}`;
   writeStorage(FBP_STORAGE_KEY, generated);
@@ -356,7 +356,7 @@ export function trackInitiateCheckout(locale?: Locale): void {
         'InitiateCheckout',
         {
           content_category: 'kaspi_deeplink',
-          content_name: utmParams.utm_campaign || 'topmarket8_landing',
+          content_name: utmParams.utm_campaign || 'topmarket8_pathes',
           currency: 'KZT',
           lang: langValue,
         },
