@@ -225,12 +225,14 @@ export function persistTrackingParams(): void {
   }
 }
 
+export const captureTrackingParams = persistTrackingParams;
+
 export function getForwardedUtmParams(): UtmMap {
   persistTrackingParams();
   return readStoredUtmParams();
 }
 
-function sendTelemetryToHub(
+export function trackHubEvent(
   eventName: string,
   extra: Record<string, unknown> = {},
 ): void {
@@ -344,6 +346,8 @@ export function buildMobzioUrl(locale?: Locale): string {
   }
 }
 
+export const buildKaspiUrl = buildMobzioUrl;
+
 export function trackInitiateCheckout(locale?: Locale): void {
   try {
     const utmParams = getForwardedUtmParams();
@@ -364,7 +368,7 @@ export function trackInitiateCheckout(locale?: Locale): void {
       );
     }
 
-    sendTelemetryToHub('InitiateCheckout', {
+    trackHubEvent('InitiateCheckout', {
       event_id: eventId,
       lang: langValue,
     });
@@ -372,6 +376,8 @@ export function trackInitiateCheckout(locale?: Locale): void {
     // Ignore tracking errors in restricted contexts
   }
 }
+
+export const trackMetaInitiateCheckout = trackInitiateCheckout;
 
 export function handleMobzioClick(
   event?: MouseEvent<HTMLAnchorElement>,
@@ -385,7 +391,7 @@ export function handleMobzioClick(
 
   trackInitiateCheckout(locale);
 
-  sendTelemetryToHub('mobzio_click', {
+  trackHubEvent('mobzio_click', {
     target_url: targetUrl,
     lang: resolveLangParam(locale),
   });
